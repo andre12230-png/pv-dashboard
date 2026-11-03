@@ -356,6 +356,7 @@ def fraicheur_donnees(dernieres: dict, aujourdhui=None,
                       illisibles: list[str] | None = None,
                       valeurs_illisibles: list[str] | None = None,
                       valeurs_negatives: list[str] | None = None,
+                      alertes_production: list[str] | None = None,
                       ) -> tuple[str, bool]:
     """
     Resume l'age des donnees, grandeur par grandeur.
@@ -369,12 +370,19 @@ def fraicheur_donnees(dernieres: dict, aujourdhui=None,
     absentes de tous les calculs alors qu'elles restent visibles dans
     l'onglet Saisie ; le bandeau est l'endroit ou le dire.
 
+    `alertes_production` : phrases de pannes.alertes_production (arret,
+    mois faible, meilleur jour faible, jours sans releve), deja ouvertes
+    par « ⚠ ».
+
     Retourne (texte a afficher, en_retard) ; en_retard vaut True des qu'une
     grandeur depasse 3 jours — au-dela, c'est qu'un import a ete oublie.
     """
     alerte = (_alerte_dates_illisibles(illisibles)
               + _alerte_valeurs_illisibles(valeurs_illisibles)
-              + _alerte_valeurs_negatives(valeurs_negatives))
+              + _alerte_valeurs_negatives(valeurs_negatives)
+              # Une alerte de production par ligne : quatre a la suite
+              # faisaient un bloc illisible (captures du 03/11/2026).
+              + "".join("\n" + a for a in (alertes_production or [])))
 
     if not dernieres:
         return ("Aucun relevé dans le fichier." + alerte), True

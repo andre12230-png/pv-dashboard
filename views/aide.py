@@ -129,8 +129,8 @@ années : leur moyenne en tirets, et une zone grise qui va de la plus basse à
 la plus haute. Passez la souris sur le graphique pour lire ces chiffres, mois
 par mois. La tuile de rendement de l'année choisie porte un trait orange et la
 mention « année choisie ». Les mois incomplets
-(mise en service, mois en cours) ne sont pas tracés, et les années partielles
-restent hors de la moyenne de rendement.</p>
+(mise en service, mois en cours, jour sans relevé) ne sont pas tracés, et les
+années partielles restent hors de la moyenne de rendement.</p>
 <p><b>Comparer à l'an passé</b> — compare la période choisie en haut à droite
 à la même période un an plus tôt : un mois au même mois de l'année d'avant,
 une année à la précédente, une {annee_oa} à l'{annee_oa} précédente. Sur « Toute la
@@ -168,6 +168,27 @@ date du dernier relevé quel que soit l'onglet affiché.</p>
 ces journées attendent le relevé du réseau (injection et achat), sans lequel
 l'autoconsommation ne se calcule pas. Elles entrent dans les calculs dès qu'il
 est importé.</p>
+
+<h3 style="color:#1F3A6B">Votre installation produit-elle normalement ?</h3>
+<p>Le même bandeau prévient, en orange, quand la production semble anormale.
+<b>Production à 0\xa0kWh</b> deux jours de suite ou plus, dans les 30 derniers
+jours, alors que les jours d'avant produisaient : vérifiez l'onduleur et son
+disjoncteur.</p>
+<p><b>Mois faible</b> : le dernier mois terminé a produit moins de 70\xa0% de la
+moyenne du même mois les autres années. <b>Meilleure journée faible</b> : la
+plus belle journée de ce mois a produit moins de 80\xa0% de celles des autres
+années. Même un mois gris a presque toujours une belle journée : une baisse de
+celle-ci trahit plutôt une panne partielle (panneau, câble, salissure) que la
+météo. Ces deux contrôles demandent au moins une autre année de relevés : la
+première année, ils ne disent rien.</p>
+<p><b>Jour sans relevé de production</b> : il compte pour 0\xa0kWh tant qu'il
+n'est pas saisi. Le bandeau le dit, et les Statistiques ne tracent pas ce
+mois.</p>
+<p>Ce sont des invitations à vérifier, pas des diagnostics : la neige ou une
+longue période couverte peuvent aussi les déclencher. Dans les
+<b>Statistiques</b>, une ligne signale enfin une <b>baisse lente</b>, quand les
+meilleures journées de l'année produisent au moins 5\xa0% de moins que celles des
+années précédentes, mois pour mois.</p>
 
 <h3 style="color:#1F3A6B">Choisir une période</h3>
 <p>La barre en haut à droite porte <b>‹ année mois ›</b> et filtre tous les

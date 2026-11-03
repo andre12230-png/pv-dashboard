@@ -44,6 +44,12 @@ class AppData:
     valeurs_illisibles: list = field(default_factory=list)
     # Cases negatives, d'un fichier d'avant le 13/10/2026 : signalees.
     valeurs_negatives: list = field(default_factory=list)
+    # Arrets, mois faibles, meilleurs jours faibles et jours sans releve de
+    # production : phrases du bandeau (pannes.alertes_production, 03/11/2026).
+    alertes_production: list = field(default_factory=list)
+    # Baisse lente des meilleures journees, ligne des Statistiques ; None
+    # sans baisse d'au moins 5 % (pannes.phrase_baisse_lente).
+    baisse_lente: str | None = None
     # Journees de fin de serie dont seule la production est connue : Enedis
     # publie conso et injection le lendemain. Mises de cote jusqu'a leur
     # import, et nommees par le tableau de bord pour qu'on ne les croie pas

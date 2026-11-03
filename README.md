@@ -772,6 +772,27 @@ Au-delà de **3 jours** sur l'une d'elles, le bandeau passe en orange et
 rappelle d'importer. La barre d'état affiche la date du dernier relevé
 depuis n'importe quel onglet.
 
+## Arrêts et baisses de production
+
+Le même bandeau prévient quand la production semble anormale, d'après les
+seuls relevés importés (ni Internet ni météo) :
+
+- **production à 0 kWh** au moins deux jours de suite dans les 30 derniers
+  jours, alors que les jours d'avant produisaient ;
+- **mois faible** : le dernier mois terminé sous 70 % de la moyenne du même
+  mois les autres années ;
+- **meilleure journée faible** : la plus belle journée de ce mois sous 80 % de
+  celles du même mois les autres années (signe plus probable d'une panne
+  partielle que de la météo) ;
+- **jour sans relevé de production** : il compte pour 0 kWh tant qu'il n'est
+  pas saisi, et les Statistiques ne tracent pas ce mois.
+
+Les deux comparaisons demandent au moins une autre année de relevés. Les
+Statistiques signalent aussi une **baisse lente** : les meilleures journées de
+l'année au moins 5 % sous celles des années précédentes, mois pour mois. Ce
+sont des invitations à vérifier, pas des diagnostics : la neige peut aussi
+couvrir les panneaux.
+
 ## Part du véhicule électrique
 
 Si `sources.recharges_ve_json` pointe vers le `recharges.json` de
@@ -824,6 +845,7 @@ pv-dashboard/
 ├── imports_releves.py    #   … lecture des fichiers à importer (Enedis,
 │                         #   fournisseur, onduleur, Enphase)
 ├── lecture_recharges_ve.py #  … le recharges.json de Recharges VE
+├── pannes.py             # Arrêts et baisses de production (alertes du bandeau)
 ├── gui_theme.py          # Thèmes clair et sombre + QSS + style matplotlib
 ├── premier_theme.py      # Question « Clair ou Sombre ? » au tout premier lancement
 ├── gui_widgets.py        # Widgets réutilisables (cards, KPI, pill…)
