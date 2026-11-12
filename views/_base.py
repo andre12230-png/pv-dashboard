@@ -2,8 +2,17 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
+import reglages
 from app_data import AppData
 from gui_widgets import Card
 
@@ -92,6 +101,50 @@ class BaseView(QWidget):
         lbl.setStyleSheet(f"color: {self.theme['text_muted']}; padding: 20px;")
         v.addWidget(lbl)
         return card
+
+    # Ouvre la fenetre « Mes reglages » ; branche par MainWindow sur les
+    # pages qui montrent le rappel ci-dessous.
+    ouvrir_reglages = None
+
+    def _bandeau_reglages_exemple(self) -> QFrame | None:
+        """Le rappel « réglages d'exemple », ou None s'il n'y a rien a dire.
+
+        Tant que la puissance, le cout ou les prix sont ceux du modele livre,
+        les euros affiches ne sont pas ceux de l'utilisateur. La carte « Pour
+        commencer » le disait, mais elle disparait au premier releve : qui
+        avait repondu « Plus tard » lisait ensuite des montants inventes sans
+        le savoir (audit du 11-11-2026). Bandeau d'alerte orange de la
+        charte, avec le bouton qui ouvre « Mes réglages »."""
+        restes = reglages.restes_du_modele(getattr(self.data, "cfg", None))
+        if not restes:
+            return None
+        cadre = QFrame()
+        cadre.setObjectName("BandeauReglagesExemple")
+        cadre.setStyleSheet(
+            "QFrame#BandeauReglagesExemple { "
+            f"background: {self.theme['warm_bg']}; "
+            f"border: 1px solid {self.theme['warm']}; "
+            "border-radius: 4px; }")  # 4 px : un bandeau (charte)
+        ligne = QHBoxLayout(cadre)
+        ligne.setContentsMargins(10, 6, 10, 6)
+        ligne.setSpacing(12)
+        texte = QLabel(
+            "⚠ Les montants en euros de cette page ne sont pas encore les "
+            f"vôtres : {' et '.join(restes)} sont ceux de l'installation "
+            "d'exemple livrée avec l'application. Remplissez vos réglages "
+            "pour obtenir vos vrais chiffres.")
+        texte.setObjectName("RappelReglagesExemple")
+        texte.setWordWrap(True)
+        texte.setStyleSheet(
+            f"color: {self.theme['warm_ink']}; background: transparent; "
+            "border: none; font-size: 11px;")
+        ligne.addWidget(texte, stretch=1)
+        if callable(self.ouvrir_reglages):
+            bouton = QPushButton("Remplir mes réglages")
+            bouton.setCursor(Qt.PointingHandCursor)
+            bouton.clicked.connect(self.ouvrir_reglages)
+            ligne.addWidget(bouton, alignment=Qt.AlignVCenter)
+        return cadre
 
     def set_theme(self, theme: dict) -> None:
         self.theme = theme

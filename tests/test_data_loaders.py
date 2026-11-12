@@ -1179,7 +1179,10 @@ def test_normalise_date_saisie_valide(texte, attendu):
 @pytest.mark.parametrize("texte", [
     "2026",        # annee seule : pandas en faisait le 01/01/2026
     "01/2026",     # mois/annee : idem
-    "30/07/26",    # annee sur 2 chiffres : ambigu
+    # « 30/07/26 » n'est plus ici : l'annee sur 2 chiffres est comprise
+    # depuis le 12-11-2026 (la case reecrit aussitot 30/07/2026 ; voir
+    # test_corrections_avant_sortie.py).
+    "30/07/126",   # annee sur 3 chiffres : illisible
     "31/02/2026",  # date inexistante
     "abc",
     "",

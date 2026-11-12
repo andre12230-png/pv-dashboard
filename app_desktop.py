@@ -463,6 +463,7 @@ def verifier_config(cfg: dict) -> None:
     manquants = [libelle for chemin, libelle in exiges
                  if _valeur_config(cfg, chemin) in (None, "", [], {})]
     if not manquants:
+        _verifier_prix_et_plages(cfg)
         return
     details = "".join(f"  - {libelle}\n" for libelle in manquants)
     raise RuntimeError(
@@ -472,6 +473,56 @@ def verifier_config(cfg: dict) -> None:
           "puis relancez. Le fichier livré avec l'application sert de "
           "modèle."
     )
+
+
+# Les trois montants d'une periode de prix, et leur nom pour l'utilisateur.
+_MONTANTS_PERIODE = (
+    ("abonnement", "l'abonnement"),
+    ("prix_hp", "le prix des heures pleines"),
+    ("prix_hc", "le prix des heures creuses"),
+)
+# Une plage d'heures creuses bien ecrite : « 22:00-06:00 ».
+_PLAGE_HC = re.compile(r"^\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*$")
+
+
+def _verifier_prix_et_plages(cfg: dict) -> None:
+    """Un prix efface ou ecrit en lettres, une plage « 22h-6h » : dits en
+    francais, avec quoi ecrire a la place.
+
+    Ces trois fautes arretaient le demarrage sur un message de Python, en
+    anglais (« could not convert string to float », « time data '22h' does
+    not match format '%H:%M' », audit du 11-11-2026). Seules les periodes au
+    format actuel (abonnement, prix_hp, prix_hc) sont controlees : une
+    ancienne configuration garde sa lecture.
+    """
+    contrat = _valeur_config(cfg, "tarifs_reseau.contrat_hphc") or {}
+    ou = (f"Corrigez config.yaml, dans {BASE_DIR}, puis relancez "
+          "l'application.")
+    periodes = contrat.get("periodes")
+    for periode in periodes if isinstance(periodes, list) else []:
+        if not isinstance(periode, dict):
+            continue
+        debut = periode.get("debut")
+        depuis = f" de la période qui commence le {debut}" if debut else ""
+        for cle, libelle in _MONTANTS_PERIODE:
+            valeur = periode.get(cle)
+            if valeur in (None, ""):
+                raise RuntimeError(
+                    f"config.yaml : {libelle} (« {cle} ») manque dans les "
+                    f"prix de votre fournisseur{depuis}. Écrivez un nombre, "
+                    f"par exemple 0.22.\n\n{ou}")
+            if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
+                raise RuntimeError(
+                    f"config.yaml : {libelle} (« {cle} ») vaut « {valeur} » "
+                    f"dans les prix de votre fournisseur{depuis}. Il faut un "
+                    f"nombre, par exemple 0.22.\n\n{ou}")
+    plages = contrat.get("plages_hc")
+    for plage in plages if isinstance(plages, list) else [plages]:
+        if not isinstance(plage, str) or not _PLAGE_HC.match(plage):
+            raise RuntimeError(
+                f"config.yaml : la plage d'heures creuses « {plage} » n'est "
+                "pas comprise. Écrivez-la sous la forme \"22:00-06:00\" "
+                f"(heure de début, tiret, heure de fin).\n\n{ou}")
 
 
 def build_dataset(cfg: dict) -> AppData:
@@ -810,6 +861,8 @@ class MainWindow(QMainWindow):
         self.views["saisie"].reload_callback = self._on_data_changed
         # Les deux portes d'entree de la fenetre « Mes reglages ».
         self.views["dashboard"].ouvrir_reglages = self._ouvrir_reglages
+        # La Synthese financiere porte aussi le rappel « réglages d'exemple ».
+        self.views["accounts"].ouvrir_reglages = self._ouvrir_reglages
         self.views["dashboard"].rappel_sauvegarde = self._rappel_sauvegarde
         self.views["settings"].ouvrir_reglages = self._ouvrir_reglages
         self.views["settings"].apparence_choisie = self._apparence_choisie

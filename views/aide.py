@@ -72,7 +72,10 @@ la plus récente l'emporte.</p>
 <p><b>2. Faire entrer vos relevés.</b> Onglet <b>Saisie quotidienne</b> :
 les boutons <b>Importer…</b> chargent d'un coup un fichier téléchargé chez
 votre gestionnaire de réseau, votre fournisseur ou votre onduleur. À défaut,
-la saisie à la main marche aussi bien.</p>
+la saisie à la main marche aussi bien.<br>
+Tant que la puissance, le coût ou les prix sont encore ceux de l'exemple
+livré, un bandeau orange le rappelle en haut du Tableau de bord et de la
+Synthèse financière : les montants en euros ne sont pas encore les vôtres.</p>
 <p><b>3. Vos factures, si vous les avez.</b> Les totaux d'une facture sont
 plus justes que la somme des relevés quotidiens. Ils se déclarent dans
 <b>Modifier mes réglages</b>, section <b>Recalages sur mes factures</b> :
@@ -209,6 +212,12 @@ tant qu'elles sont vides ; touche Tab pour changer de case). Une valeur qui
 manque à un jour déjà enregistré (heures creuses et pleines pas encore
 importées, par exemple) est encadrée de même.<br>
 4. Cliquez sur <b>Enregistrer</b> : les autres onglets se mettent à jour.</p>
+<p>Pour saisir un autre jour, changez la date de cette ligne. Elle s'écrit
+05/11/2026, mais aussi 05-11-2026, 05.11.2026, 05/11/26 ou simplement 5/11
+(année en cours) : la case la réécrit aussitôt en entier, vérifiez-la d'un
+coup d'œil. Une date bien plus ancienne que votre premier relevé fait poser
+une question avant l'enregistrement : c'est presque toujours une année mal
+tapée.</p>
 <p>Une journée qui n'a encore que sa production (Enedis publie l'achat au
 réseau et l'injection un jour plus tard), comme la journée en cours, est
 <b>mise en attente</b> : elle n'entre dans aucun calcul tant que ses relevés

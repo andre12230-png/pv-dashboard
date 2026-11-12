@@ -809,6 +809,44 @@ class SaisieView(BaseView):
         return confirmer(self, "Suppression de données", message,
                          "Enregistrer quand même", avertissement=True)
 
+    # Au-dela de cet ecart avant le premier releve du fichier, une journee
+    # neuve fait poser la question (une annee entiere, bissextile comprise).
+    JOURS_AVANT_PREMIER_RELEVE = 366
+
+    def _confirmer_dates_tres_anciennes(self, nouvelles: list[str],
+                                        existantes: list[str]) -> bool:
+        """Rend False si l'utilisateur renonce a enregistrer une journee
+        neuve datee de plus d'un an avant son premier releve. Sans releve
+        dans le fichier, ou sans journee de ce genre, ne demande rien."""
+        def jour(texte: str):
+            return datetime.strptime(texte, "%d/%m/%Y").date()
+
+        try:
+            premier = min(jour(d) for d in existantes if d)
+            anciennes = sorted(
+                (jour(d) for d in nouvelles
+                 if (premier - jour(d)).days > self.JOURS_AVANT_PREMIER_RELEVE))
+        except ValueError:
+            # Fichier vide, ou une date du fichier illisible (signalee
+            # ailleurs) : pas de repere, pas de question.
+            return True
+        if not anciennes:
+            return True
+        if len(anciennes) == 1:
+            quoi = f"La journée du {anciennes[0]:%d/%m/%Y} est"
+        else:
+            quoi = (f"Les journées du {anciennes[0]:%d/%m/%Y} au "
+                    f"{anciennes[-1]:%d/%m/%Y} sont")
+        return confirmer(
+            self, "Date très ancienne",
+            f"{quoi} antérieure{'s' if len(anciennes) > 1 else ''} de plus "
+            f"d'un an à votre premier relevé ({premier:%d/%m/%Y}).\n\n"
+            "Est-ce bien la bonne année ? Tous les jours entre les deux "
+            "compteraient comme des jours sans relevé, et les moyennes par "
+            "jour en seraient faussées.\n\n"
+            "Si l'année est mal tapée, cliquez sur Annuler et corrigez-la.",
+            "Enregistrer cette date", avertissement=True)
+
     def _enregistrer(self) -> bool:
         """Ecrit le tableau dans le fichier. Rend True si c'est fait."""
         assert self.table is not None
@@ -935,6 +973,18 @@ class SaisieView(BaseView):
 
         if erreurs:
             self._set_status(" ".join(erreurs[:2]), ok=False)
+            return False
+
+        # Une journee neuve bien plus ancienne que tout le fichier : presque
+        # toujours une annee mal tapee (2006 pour 2026). Les jours entre les
+        # deux compteraient comme des jours sans releve et fausseraient les
+        # moyennes, sans un mot (audit du 11-11-2026). On demande.
+        if not self._confirmer_dates_tres_anciennes(
+                [d for d in lignes_table if d not in lignes_avant],
+                list(lignes_avant)):
+            self._set_status(
+                "Enregistrement annulé : corrigez l'année, puis "
+                "enregistrez.", ok=False)
             return False
 
         # Merge : on part de toutes les lignes existantes du CSV, et on

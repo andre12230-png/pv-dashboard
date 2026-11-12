@@ -984,6 +984,19 @@ def parse_enphase_texte(texte: str, notes: list | None = None
     dixieme comme les valeurs affichees par Enlighten et le reste du CSV.
     """
     bas = texte.lower()
+    # Un fichier de consommation donne a ce bouton remplissait la colonne
+    # Production sans une remarque (audit du 11-11-2026) ; dans l'autre sens,
+    # l'import du reseau prevenait deja. Refuse seulement quand l'en-tete
+    # parle de consommation SANS parler de production : un rapport qui donne
+    # les deux, ou qui n'a pas d'en-tete, passe comme avant.
+    entete = _entete_du_fichier(texte).lower()
+    if any(m in entete for m in _MOTS_CONSO) and "produ" not in entete:
+        raise ValueError(
+            "Ce fichier parle de consommation, pas de production : il "
+            "remplirait la colonne Production avec ce que vous achetez au "
+            "réseau.\n\nS'il vient de votre gestionnaire de réseau ou de "
+            "votre fournisseur, importez-le avec le bouton "
+            "« Importer achat au réseau / injection… ».")
     unite_kwh = _unite_annoncee(bas)
 
     totaux: dict[str, float] = {}

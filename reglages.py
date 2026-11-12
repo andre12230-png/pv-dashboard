@@ -324,6 +324,52 @@ def est_la_periode_du_modele(p: dict) -> bool:
         return False
 
 
+# L'installation d'exemple du modele livre : puissance, cout et mise en
+# service inventes. test_la_reference_de_l_installation_suit_le_config_livre
+# la garde d'accord avec config.yaml.
+INSTALLATION_DU_MODELE = {"puissance_kwc": 3.0, "cout_total_eur": 9000.0,
+                          "date_mise_en_service": "2024-01-01"}
+
+
+def est_l_installation_du_modele(installation: dict) -> bool:
+    """Puissance, cout ET date de mise en service sont-ils encore ceux,
+    inventes, du modele livre ? Les trois a la fois : une vraie installation
+    de 3 kWc ne les reunit pas par hasard."""
+    try:
+        return (
+            float(installation["puissance_kwc"])
+            == INSTALLATION_DU_MODELE["puissance_kwc"]
+            and float(installation["cout_total_eur"])
+            == INSTALLATION_DU_MODELE["cout_total_eur"]
+            and _date(installation["date_mise_en_service"]).isoformat()
+            == INSTALLATION_DU_MODELE["date_mise_en_service"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def restes_du_modele(cfg: dict) -> list[str]:
+    """Ce qui, dans les reglages, est encore l'exemple livre : de quoi le
+    rappeler tant que les euros affiches ne sont pas ceux de l'utilisateur
+    (audit du 11-11-2026 : passe le premier releve, plus rien ne le disait).
+    Liste vide quand tout a ete rempli, ou quand la configuration est trop
+    incomplete pour le dire."""
+    if not isinstance(cfg, dict):
+        return []
+    restes = []
+    installation = cfg.get("installation")
+    if isinstance(installation, dict) and est_l_installation_du_modele(
+            installation):
+        restes.append("la puissance et le coût de l'installation")
+    try:
+        periodes = _contrat(cfg).get("periodes") or []
+    except (KeyError, TypeError, AttributeError):
+        periodes = []
+    if (len(periodes) == 1 and isinstance(periodes[0], dict)
+            and est_la_periode_du_modele(periodes[0])):
+        restes.append("les prix de votre fournisseur d'électricité")
+    return restes
+
+
 def _periodes_apres(periodes: list[dict], v: dict) -> list[dict] | None:
     """Nouvelle liste de periodes, ou None si les prix n'ont pas change."""
     if not periodes:

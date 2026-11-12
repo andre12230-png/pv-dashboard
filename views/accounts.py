@@ -37,6 +37,11 @@ class AccountsView(BaseView):
         if df_total.empty:
             self.layout_inner.addWidget(self._empty_card("Aucune donnée."))
             return
+        # Reglages encore ceux de l'exemple : a dire avant les euros (c'est
+        # ici que se lisent le cout de l'installation et son remboursement).
+        rappel = self._bandeau_reglages_exemple()
+        if rappel is not None:
+            self.layout_inner.addWidget(rappel)
 
         revenu_cum = df_total["revenu_vente_eur"].sum()
         eco_cum = df_total["economie_eur"].sum()

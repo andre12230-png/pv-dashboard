@@ -91,8 +91,7 @@ class _MontantsAdaptatifs(QWidget):
 
 
 class DashboardView(BaseView):
-    # Ouvre la fenetre « Mes reglages » ; branche par MainWindow.
-    ouvrir_reglages = None
+    # (ouvrir_reglages, branche par MainWindow, vient de BaseView.)
     # Rend le rappel de sauvegarde externe, ou None ; branche par
     # MainWindow (28/09/2026).
     rappel_sauvegarde = None
@@ -118,6 +117,10 @@ class DashboardView(BaseView):
         bandeau = self._bandeau_sauvegarde()
         if bandeau is not None:
             self.layout_inner.addWidget(bandeau)
+        # Reglages encore ceux de l'exemple : a dire avant les euros.
+        rappel = self._bandeau_reglages_exemple()
+        if rappel is not None:
+            self.layout_inner.addWidget(rappel)
         if df.empty:
             self.layout_inner.addWidget(self._empty_card("Aucune donnée sur cette période."))
             return

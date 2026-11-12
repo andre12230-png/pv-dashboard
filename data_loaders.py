@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import csv
 import os
+import re
 import shutil
 import sys
 from datetime import date as _date
@@ -527,6 +528,57 @@ def plafond_colonne(colonne: str, puissance_kwc: float | None = None) -> float:
     return plafond
 
 
+# Une date TAPEE dans la Saisie : jour, mois, puis annee facultative, separes
+# par « / », « - » ou « . ». L'annee tient en 4 chiffres ou en 2 (« 26 »).
+_RE_DATE_TAPEE = re.compile(
+    r"^(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{4}|\d{2}))?$")
+# Avant cette annee, ce n'est pas un releve : c'est une annee mal tapee
+# (« 1926 » pour 2026 ajoutait 36 531 jours vides, audit du 11-11-2026).
+ANNEE_MIN_RELEVE = 2000
+# Un jour tape sans annee qui tomberait plus loin que cela dans l'avenir est
+# celui de l'an passe (meme regle et meme seuil que Recharges VE).
+_JOURS_AVENIR_SANS_ANNEE = 183
+
+
+def _lit_date_tapee(texte: str, aujourdhui: _date | None = None) -> str | None:
+    """Une date tapee a la main -> 'DD/MM/YYYY', ou None si elle est illisible.
+
+    Ecritures comprises (audit du 11-11-2026 : seule « 05/11/2026 » passait,
+    et les valeurs partaient alors sur la date proposee, pas sur celle
+    voulue) : 05/11/2026, 5/11/2026, 05-11-2026, 05.11.2026, 05/11/26, 5/11
+    (annee en cours) et 2026-11-05.
+
+    Reservee a ce qu'on TAPE. Les fichiers importes gardent leur lecture
+    stricte (_parse_date_any) : dans un export, « 05/11/26 » peut etre une
+    date a l'americaine.
+    """
+    texte = (texte or "").strip()
+    jour = _parse_date_any(texte)
+    if jour is not None:
+        return jour
+    m = _RE_DATE_TAPEE.match(texte)
+    if not m:
+        return None
+    d, mo = int(m.group(1)), int(m.group(2))
+    reference = aujourdhui or _date.today()
+    annee = m.group(3)
+    try:
+        if annee is None:
+            y = reference.year
+            if (_date(y, mo, d) - reference).days > _JOURS_AVENIR_SANS_ANNEE:
+                y -= 1
+        elif len(annee) == 2:
+            # « 26 » = 2026. A traiter a part : lue telle quelle, ce serait
+            # l'an 26.
+            y = 2000 + int(annee)
+        else:
+            y = int(annee)
+        _date(y, mo, d)
+    except ValueError:
+        return None  # 32/01, 30/02, 05/13...
+    return f"{d:02d}/{mo:02d}/{y:04d}"
+
+
 def normalise_date_saisie(texte: str, aujourdhui: _date | None = None) -> str:
     """
     Valide une date tapee dans la vue Saisie et la rend au format 'DD/MM/YYYY'.
@@ -541,7 +593,8 @@ def normalise_date_saisie(texte: str, aujourdhui: _date | None = None) -> str:
     texte = (texte or "").strip()
     if not texte:
         raise ValueError("date manquante")
-    jour = _parse_date_any(texte)
+    reference = aujourdhui or _date.today()
+    jour = _lit_date_tapee(texte, reference)
     if jour is None:
         raise ValueError(
             f"date « {texte} » incomplète ou mal formée "
@@ -552,7 +605,12 @@ def normalise_date_saisie(texte: str, aujourdhui: _date | None = None) -> str:
     # 14721 lignes (resample("D") comble les jours manquants) et divisait la
     # production moyenne par neuf, sans le moindre avertissement.
     d, m, y = (int(x) for x in jour.split("/"))
-    reference = aujourdhui or _date.today()
+    # Une annee d'avant 2000 n'est pas un releve non plus : la meme faute de
+    # frappe, dans l'autre sens (audit du 11-11-2026).
+    if y < ANNEE_MIN_RELEVE:
+        raise ValueError(
+            f"date « {jour} » trop ancienne pour un relevé : vérifiez "
+            "l'année")
     if _date(y, m, d) > reference:
         raise ValueError(
             f"date « {jour} » dans le futur : nous sommes le "
@@ -560,7 +618,8 @@ def normalise_date_saisie(texte: str, aujourdhui: _date | None = None) -> str:
     return jour
 
 
-def lit_date_saisie(texte: str) -> str | None:
+def lit_date_saisie(texte: str,
+                    aujourdhui: _date | None = None) -> str | None:
     """
     Rend une date tapee au format 'DD/MM/YYYY', ou None si elle est vide ou
     illisible. Meme exigence de forme que normalise_date_saisie, mais sans
@@ -571,7 +630,7 @@ def lit_date_saisie(texte: str) -> str | None:
     texte = (texte or "").strip()
     if not texte:
         return None
-    return _parse_date_any(texte)
+    return _lit_date_tapee(texte, aujourdhui)
 
 
 def normalise_nombre_saisie(texte: str, colonne: str = "",
