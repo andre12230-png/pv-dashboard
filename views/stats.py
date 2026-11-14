@@ -8,6 +8,7 @@ from matplotlib.ticker import FuncFormatter
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolTip
 
+import pannes
 from gui_theme import CHART_COLORS as CC
 from gui_theme import mpl_style
 from gui_widgets import Card, KpiCard, MplCanvas, SectionTitle, grid_row
@@ -148,6 +149,14 @@ class StatsView(BaseView):
         # seule, etiree sur toute la largeur (audit du 14/09/2026).
         for i in range(0, len(cards), 6):
             self.layout_inner.addLayout(grid_row(cards[i:i+6]))
+        # Baisse lente des meilleures journees (cahier « pannes et baisses »
+        # du 03/11/2026) : une ligne d'information, pas une alerte.
+        baisse = getattr(self.data, "baisse_lente", None)
+        if baisse:
+            note = QLabel(baisse)
+            note.setObjectName("SectionSub")
+            note.setWordWrap(True)
+            self.layout_inner.addWidget(note)
         self.layout_inner.addStretch(1)
 
     def _yearly_bars(self, yearly: pd.DataFrame, partielles: set[int]) -> QFrame:
@@ -217,8 +226,10 @@ class StatsView(BaseView):
                                   columns="annee", aggfunc="sum")
         # Un mois incomplet (mise en service, mois en cours) n'est pas trace :
         # avril 2022, deux jours de releves, tirait la courbe vers zero
-        # (01/10/2026). Un mois compte s'il a un releve chaque jour.
-        jours = df_m.groupby(["annee", "mois"]).size()
+        # (01/10/2026). Un mois compte s'il a un releve chaque jour : une
+        # journee sans releve de production n'en est pas un, meme si elle a
+        # une ligne (audit du 03/11/2026 : fevrier passait pour complet).
+        jours = pannes.jours_releves_par_mois(df_m)
         incomplets = False
         for (an, mois), nombre in jours.items():
             if nombre < pd.Period(year=int(an), month=int(mois),
@@ -332,7 +343,7 @@ class StatsView(BaseView):
             v.addWidget(note)
         if incomplets:
             note = QLabel("Les mois incomplets (mise en service, mois en "
-                          "cours) ne sont pas tracés.")
+                          "cours, jour sans relevé) ne sont pas tracés.")
             note.setObjectName("SectionSub")
             note.setWordWrap(True)
             v.addWidget(note)

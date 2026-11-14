@@ -222,7 +222,12 @@ def load_releves_pv(path: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     soutirage = sout_direct.where(sout_direct.notna(), sout_hphc)
 
     production = pd.DataFrame(
-        {"production_kwh": out["production_kwh"].fillna(0.0)},
+        {"production_kwh": out["production_kwh"].fillna(0.0),
+         # 1.0 quand aucun releve de production n'existe pour ce jour (case
+         # vide ou date manquante) : il compte 0 kWh dans les calculs, mais
+         # le bandeau le dit et les Statistiques ne prennent plus ce mois
+         # pour complet (cahier « pannes et baisses » du 03/11/2026).
+         "production_absente": out["production_kwh"].isna().astype(float)},
         index=out.index,
     )
     reseau = pd.DataFrame(

@@ -45,6 +45,7 @@ import avis
 import calculations as calc
 import data_loaders as dl
 import mise_a_jour
+import pannes
 import reglages
 import sauvegarde_externe
 from app_data import AppData
@@ -553,6 +554,9 @@ def build_dataset(cfg: dict) -> AppData:
         print(f"[info] fichier de releves cree : {releves_path}", file=sys.stderr)
 
     production, reseau = dl.load_releves_pv(str(releves_path))
+    # Production telle que relevee, jours sans releve compris (NaN) : c'est
+    # elle que lisent les alertes d'arret et de baisse (pannes.py).
+    production_relevee = pannes.serie_de_production(production)
     df = calc.merge_series(production, reseau)
     # Journees dont seule la production est connue, en fin de serie : Enedis
     # publie conso et injection le lendemain. Elles sont mises de cote (le CSV
@@ -687,6 +691,8 @@ def build_dataset(cfg: dict) -> AppData:
                    dates_illisibles=dl.dates_illisibles(str(releves_path)),
                    valeurs_illisibles=dl.valeurs_illisibles(str(releves_path)),
                    valeurs_negatives=dl.valeurs_negatives(str(releves_path)),
+                   alertes_production=pannes.alertes_production(production_relevee),
+                   baisse_lente=pannes.phrase_baisse_lente(production_relevee),
                    jours_en_attente=[d.date() for d in attente],
                    recalages_suspendus=recalages_suspendus,
                    dossier_donnees=str(BASE_DIR))
