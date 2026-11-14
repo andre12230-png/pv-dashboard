@@ -152,7 +152,7 @@ APP_NAME = "Gestion Photovoltaique"
 # APP_NAME garde sa forme d'origine : c'est le nom de l'application pour Qt,
 # qu'il vaut mieux ne pas changer d'une version a l'autre (29/09/2026).
 NOM_AFFICHE = "Gestion Photovoltaïque"
-APP_VERSION = "1.53.19"
+APP_VERSION = "1.53.20"
 
 
 TAILLE_MAX_LOG = 1_000_000  # 1 Mo
@@ -1033,9 +1033,26 @@ class MainWindow(QMainWindow):
         # La version va en pied : utile pour une capture d'ecran ou un rapport
         # de bug, mais on ne la lit pas tous les jours.
         v.addStretch(1)
+        # Sur la meme ligne, a droite : un petit bouton « Quitter » (14/11/2026,
+        # comme Pecule). Petit et sur cette ligne pour ne pas allonger le
+        # bandeau sur un portable 1366 x 768. Il passe par close() : memes
+        # protections que la croix (saisie non enregistree).
+        pied = QWidget()
+        ligne_pied = QHBoxLayout(pied)
+        ligne_pied.setContentsMargins(0, 0, 0, 0)
+        ligne_pied.setSpacing(4)
         version = QLabel(f"v{APP_VERSION}")
         version.setObjectName("BrandVersion")
-        v.addWidget(version)
+        ligne_pied.addWidget(version)
+        ligne_pied.addStretch(1)
+        quitter = QPushButton("🚪 Quitter")
+        quitter.setObjectName("BoutonQuitter")
+        quitter.setStyleSheet("QPushButton { font-size: 8pt; padding: 1px 6px; }")
+        quitter.setCursor(Qt.PointingHandCursor)
+        quitter.setToolTip("Fermer le Photovoltaïque (Ctrl+Q)")
+        quitter.clicked.connect(lambda: self.close())
+        ligne_pied.addWidget(quitter)
+        v.addWidget(pied)
         return sidebar
 
     @staticmethod
@@ -1266,6 +1283,10 @@ class MainWindow(QMainWindow):
             sc.setContext(Qt.WindowShortcut)
             sc.activated.connect(action)
             self.raccourcis_periode.append(sc)
+        # Ctrl+Q : comme le bouton « Quitter » du bandeau (14/11/2026).
+        sc_quitter = QShortcut(QKeySequence("Ctrl+Q"), self)
+        sc_quitter.setContext(Qt.WindowShortcut)
+        sc_quitter.activated.connect(lambda: self.close())
 
         self._peupler_selecteur()
 
