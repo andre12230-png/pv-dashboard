@@ -152,7 +152,7 @@ APP_NAME = "Gestion Photovoltaique"
 # APP_NAME garde sa forme d'origine : c'est le nom de l'application pour Qt,
 # qu'il vaut mieux ne pas changer d'une version a l'autre (29/09/2026).
 NOM_AFFICHE = "Gestion Photovoltaïque"
-APP_VERSION = "1.53.20"
+APP_VERSION = "1.53.21"
 
 
 TAILLE_MAX_LOG = 1_000_000  # 1 Mo
@@ -595,6 +595,9 @@ def build_dataset(cfg: dict) -> AppData:
     # sur le total des factures EDF, CSV intact.
     df = calc.recale_sur_facture(
         df, cfg["sources"].get("conso_reseau_recalee"), recalages_suspendus)
+    # Jours douteux qu'aucune facture n'a recales : comptes comme sans
+    # releve, ainsi que le promet le modele de config-local.yaml.
+    df = calc.ecarte_conso_douteuse_non_recalee(df)
     # Part du soutirage qui part dans la voiture (fichier de l'app
     # recharges-ve, lu seulement). Colonne absente si la source n'est pas
     # configuree ou introuvable : les vues s'adaptent.
@@ -691,6 +694,7 @@ def build_dataset(cfg: dict) -> AppData:
                    dates_illisibles=dl.dates_illisibles(str(releves_path)),
                    valeurs_illisibles=dl.valeurs_illisibles(str(releves_path)),
                    valeurs_negatives=dl.valeurs_negatives(str(releves_path)),
+                   dates_en_double=dl.dates_en_double(str(releves_path)),
                    alertes_production=pannes.alertes_production(production_relevee),
                    baisse_lente=pannes.phrase_baisse_lente(production_relevee),
                    jours_en_attente=[d.date() for d in attente],

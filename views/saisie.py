@@ -127,6 +127,7 @@ class SaisieView(BaseView):
         self.reload_callback = None  # set by MainWindow
         self._cache_mtime: float | None = None
         self._dates_illisibles: list[str] = []
+        self._dates_en_double: list[str] = []
 
     def populate(self, period: str) -> None:
         path = self.data.releves_path
@@ -152,6 +153,7 @@ class SaisieView(BaseView):
             # Releve en meme temps que la lecture : recompter a chaque
             # affichage de la vue relirait le fichier pour rien.
             self._dates_illisibles = dl.dates_illisibles(path)
+            self._dates_en_double = dl.dates_en_double(path)
             self._cache_mtime = mtime
 
         # Sans titre : il redisait celui de la page (30/09/2026).
@@ -291,10 +293,22 @@ class SaisieView(BaseView):
                    "date")
                 + " n'est pas corrigée dans le tableau ci-dessus."
             )
+        # Une date ecrite deux fois : les calculs gardent la derniere ligne
+        # du fichier, ici la plus haute des deux (audit du 03-11, D2).
+        if self._dates_en_double:
+            n = len(self._dates_en_double)
+            apercu = ", ".join(self._dates_en_double[:3])
+            if n > 3:
+                apercu += " …"
+            texte_info += (
+                f"\n⚠ {pluriel(n, 'date')} en double : {apercu}. "
+                "Seule la plus haute des deux lignes compte dans les "
+                "calculs : c'est elle qu'il faut corriger.")
 
         info = QLabel(texte_info)
         info.setWordWrap(True)
-        couleur = (self.theme["warm_ink"] if self._dates_illisibles
+        couleur = (self.theme["warm_ink"]
+                   if self._dates_illisibles or self._dates_en_double
                    else self.theme["text_muted"])
         info.setStyleSheet(
             f"color: {couleur}; font-size: 11px; padding-top: 4px;"

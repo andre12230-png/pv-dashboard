@@ -263,7 +263,10 @@ importé, elles sont écartées, et le récapitulatif de l'import les cite. Une
 valeur négative laissée dans le fichier par une version plus ancienne est
 signalée en tête du tableau de bord, et comptée comme une case vide. Une
 journée qui manque entre deux lignes du fichier compte, elle aussi, comme une
-journée aux cases vides.</p>
+journée aux cases vides. Une date écrite sur deux lignes (fichier retouché à la
+main) est signalée en tête du tableau de bord et ici : seule la dernière ligne
+du fichier compte dans les calculs ; dans ce tableau, c'est la plus haute des
+deux.</p>
 <p>Pour <b>effacer une journée</b>, videz toutes ses cases et enregistrez :
 l'application demande confirmation, puis retire la ligne du fichier. L'ancienne
 version reste dans le <code>.bak</code>. Si cette copie de secours ne peut pas
@@ -362,7 +365,7 @@ ignorée</b>, car l'export s'arrête à l'heure où vous l'avez demandé : elle
 serait sous-évaluée. Mêmes garanties que l'autre import : aucun doublon,
 récapitulatif avant d'appliquer, sauvegarde <code>.bak</code>.</p>
 <p>Pour les deux imports, le <b>récapitulatif dit aussi ce que l'application a
-déduit ou écarté</b> : l'unité, quand le fichier ne la précise pas (Wh ou kWh,
+déduit ou écarté</b> : l'unité, quand l'en-tête du fichier ne la précise pas (Wh ou kWh,
 d'après la grandeur des valeurs — vérifiez-les) ; les lignes datées sans valeur
 lisible, ignorées ; les fichiers lus dans une archive <code>.zip</code>, qui le
 sont tous. Si deux fichiers d'une archive donnent deux productions différentes

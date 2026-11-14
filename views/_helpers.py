@@ -357,6 +357,7 @@ def fraicheur_donnees(dernieres: dict, aujourdhui=None,
                       valeurs_illisibles: list[str] | None = None,
                       valeurs_negatives: list[str] | None = None,
                       alertes_production: list[str] | None = None,
+                      dates_en_double: list[str] | None = None,
                       ) -> tuple[str, bool]:
     """
     Resume l'age des donnees, grandeur par grandeur.
@@ -380,6 +381,7 @@ def fraicheur_donnees(dernieres: dict, aujourdhui=None,
     alerte = (_alerte_dates_illisibles(illisibles)
               + _alerte_valeurs_illisibles(valeurs_illisibles)
               + _alerte_valeurs_negatives(valeurs_negatives)
+              + _alerte_dates_en_double(dates_en_double)
               # Une alerte de production par ligne : quatre a la suite
               # faisaient un bloc illisible (captures du 03/11/2026).
               + "".join("\n" + a for a in (alertes_production or [])))
@@ -424,6 +426,26 @@ def _alerte_dates_illisibles(illisibles: list[str] | None) -> str:
         ("nt" if len(illisibles) > 1 else "") +
         " visible" + accord + " dans Saisie quotidienne."
     )
+
+
+def _alerte_dates_en_double(dates: list[str] | None) -> str:
+    """Phrase a accoler au bandeau quand une date est ecrite sur plusieurs
+    lignes : les calculs ne gardent que la derniere (audit du 03-11, D2)."""
+    if not dates:
+        return ""
+    n = len(dates)
+    apercu = ", ".join(dates[:3]) + (" …" if n > 3 else "")
+    # La Saisie montre le plus recent en haut : la derniere ligne du fichier
+    # y est la plus haute des deux. Elle n'a pas de bouton pour supprimer une
+    # ligne : on dit donc laquelle corriger.
+    if n == 1:
+        return (f" ⚠ La date {apercu} figure deux fois dans le fichier : "
+                "seule la dernière de ses lignes compte dans les calculs. "
+                "Dans Saisie quotidienne, c'est la plus haute des deux : "
+                "corrigez celle-là.")
+    return (f" ⚠ {n} dates figurent deux fois dans le fichier ({apercu}) : "
+            "pour chacune, seule la dernière ligne compte dans les calculs. "
+            "Dans Saisie quotidienne, c'est la plus haute : corrigez celle-là.")
 
 
 def _alerte_valeurs_illisibles(valeurs: list[str] | None) -> str:

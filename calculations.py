@@ -362,6 +362,38 @@ def marque_conso_douteuse(df_daily: pd.DataFrame,
     return out
 
 
+def ecarte_conso_douteuse_non_recalee(df_daily: pd.DataFrame) -> pd.DataFrame:
+    """
+    Un jour declare douteux qu'aucune facture n'a recale compte comme un jour
+    sans releve de consommation : 0 kWh achete au reseau, toujours signale
+    (`conso_absente = 1`).
+
+    Avant, il gardait sa valeur douteuse dans tous les totaux, alors que le
+    modele config-local.exemple.yaml promet qu'il est « traite comme n'ayant
+    pas de releve » (audit a blanc du 03-11-2026, D4). Cela arrive quand
+    aucune tranche `conso_reseau_recalee` ne le couvre, ou quand celle qui le
+    couvre est suspendue (facture qui deborde des releves, par exemple).
+
+    A appeler APRES recale_sur_facture. Le CSV n'est pas modifie.
+    """
+    if df_daily.empty or "conso_douteuse" not in df_daily.columns:
+        return df_daily
+    out = df_daily.copy()
+    recale = (out["conso_recalee"] > 0 if "conso_recalee" in out.columns
+              else pd.Series(False, index=out.index))
+    reste = (out["conso_douteuse"] > 0) & ~recale
+    if not reste.any():
+        return out
+    out.loc[reste, "soutirage_kwh"] = 0.0
+    # Le detail HC/HP de ces jours est aussi douteux : on l'oublie.
+    for colonne in ("soutirage_hc_kwh", "soutirage_hp_kwh"):
+        if colonne in out.columns:
+            out.loc[reste, colonne] = float("nan")
+    if "autoconsommation_kwh" in out.columns and "consommation_kwh" in out.columns:
+        out.loc[reste, "consommation_kwh"] = out.loc[reste, "autoconsommation_kwh"]
+    return out
+
+
 def recale_sur_facture(df_daily: pd.DataFrame,
                        tranches: Iterable[dict] | None,
                        alertes: list[str] | None = None) -> pd.DataFrame:

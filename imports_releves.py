@@ -205,7 +205,6 @@ def parse_enedis_csv_texte(texte: str, notes: list | None = None
 
     `notes` recoit ce que l'utilisateur doit savoir : unite devinee,
     lignes datees sans valeur lisible."""
-    bas = texte.lower()
     colonne = _type_de_donnees(texte)
     # « Production » sans « injection » : chez Enedis c'est l'injection, mais
     # c'est aussi le mot d'un export d'onduleur passe par le mauvais bouton,
@@ -219,8 +218,11 @@ def parse_enedis_csv_texte(texte: str, notes: list | None = None
             "votre onduleur, cliquez sur Annuler et utilisez plutôt "
             "« Importer la production… ».")
 
-    # Unite explicite dans les entetes ; None -> heuristique plus bas.
-    unite_kwh = _unite_annoncee(bas)
+    # Unite explicite dans l'entete SEULEMENT ; None -> heuristique plus bas.
+    # Chercher dans tout le fichier faisait lire des Wh comme des kWh des
+    # qu'une ligne « Total (kWh) » trainait sous les donnees (audit a blanc
+    # du 03-11-2026, D3).
+    unite_kwh = _unite_annoncee(_entete_du_fichier(texte).lower())
 
     brutes: list[tuple[str, float]] = []
     dates_brutes: list[str] = []      # la cellule de date telle quelle
@@ -689,7 +691,11 @@ def parse_enedis_xlsx(path: str, notes: list | None = None
             horodates: list[str] = []      # jours des lignes avec une heure
             for row in wb[nom].iter_rows(values_only=True):
                 cellules = [c for c in row if c is not None]
-                textes.extend(c for c in cellules if isinstance(c, str))
+                # Textes de l'entete seulement (avant la premiere ligne de
+                # donnees) : une ligne « Total (kWh) » sous les donnees
+                # faisait lire des Wh comme des kWh (audit du 03-11, D3).
+                if not brutes and not ecartees:
+                    textes.extend(c for c in cellules if isinstance(c, str))
                 if len(cellules) < 2:
                     continue
                 # Date seule, ou suivie d'une heure : comme le lecteur CSV.
@@ -983,7 +989,6 @@ def parse_enphase_texte(texte: str, notes: list | None = None
     Retourne {date 'DD/MM/YYYY': production kWh en chaine FR}, arrondie au
     dixieme comme les valeurs affichees par Enlighten et le reste du CSV.
     """
-    bas = texte.lower()
     # Un fichier de consommation donne a ce bouton remplissait la colonne
     # Production sans une remarque (audit du 11-11-2026) ; dans l'autre sens,
     # l'import du reseau prevenait deja. Refuse seulement quand l'en-tete
@@ -997,7 +1002,8 @@ def parse_enphase_texte(texte: str, notes: list | None = None
             "réseau.\n\nS'il vient de votre gestionnaire de réseau ou de "
             "votre fournisseur, importez-le avec le bouton "
             "« Importer achat au réseau / injection… ».")
-    unite_kwh = _unite_annoncee(bas)
+    # Unite lue dans l'entete seulement (audit a blanc du 03-11-2026, D3).
+    unite_kwh = _unite_annoncee(_entete_du_fichier(texte).lower())
 
     totaux: dict[str, float] = {}
     ecartees: list[str] = []

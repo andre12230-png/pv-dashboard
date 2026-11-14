@@ -399,6 +399,36 @@ def dates_illisibles(path: str) -> list[str]:
     ]
 
 
+def dates_en_double(path: str) -> list[str]:
+    """
+    Dates presentes sur plusieurs lignes du CSV, telles qu'ecrites a leur
+    premiere apparition, dans l'ordre du fichier.
+
+    load_releves_pv ne garde que la DERNIERE ligne d'une date ; l'onglet
+    Saisie, lui, les montre toutes. Corriger la mauvaise ligne restait donc
+    sans effet visible, sans un mot (audit a blanc du 03-11-2026, D2). Comme
+    pour dates_illisibles, c'est un constat : le CSV n'est pas modifie.
+    """
+    if not os.path.exists(path):
+        return []
+    df = _read_releves_csv(path)
+    date_col = _first_matching(df.columns, _RELEVES_DATE_CANDIDATES)
+    if date_col is None:
+        return []
+    brutes = df[date_col].astype(str).str.strip()
+    # Meme lecture que load_releves_pv : deux ecritures du meme jour
+    # (01/06/2026 et 2026-06-01) sont bien le meme jour.
+    lues = pd.to_datetime(brutes, errors="coerce", dayfirst=True)
+    doublees = lues[lues.notna() & lues.duplicated(keep=False)]
+    vues: list = []
+    resultat: list[str] = []
+    for i, jour in doublees.items():
+        if jour not in vues:
+            vues.append(jour)
+            resultat.append(brutes[i])
+    return resultat
+
+
 def valeurs_illisibles(path: str) -> list[str]:
     """
     Cases de chiffres non vides que load_releves_pv ne sait pas lire, dans

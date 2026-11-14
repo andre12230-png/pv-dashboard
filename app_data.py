@@ -44,6 +44,9 @@ class AppData:
     valeurs_illisibles: list = field(default_factory=list)
     # Cases negatives, d'un fichier d'avant le 13/10/2026 : signalees.
     valeurs_negatives: list = field(default_factory=list)
+    # Dates ecrites sur plusieurs lignes : seule la derniere compte, dit au
+    # bandeau (audit a blanc du 03-11-2026, D2).
+    dates_en_double: list = field(default_factory=list)
     # Arrets, mois faibles, meilleurs jours faibles et jours sans releve de
     # production : phrases du bandeau (pannes.alertes_production, 03/11/2026).
     alertes_production: list = field(default_factory=list)
