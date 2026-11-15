@@ -239,10 +239,19 @@ class OctopusEdfView(BaseView):
         v = card.corps
         # Une phrase par grille de reference : elle change en cours d'annee
         # (revision du tarif reglemente au 1er fevrier et au 1er aout).
+        def abonnement(p: dict) -> str:
+            # Un seul montant quand les deux options ont le même abonnement,
+            # les deux quand ils diffèrent (janvier 2026).
+            base, hphc = calc.abonnements_edf(p)
+            if base == hphc:
+                return f"abonnement {fmt_eur(base)}/mois, "
+            return (f"abonnement {fmt_eur(base)}/mois en Base et "
+                    f"{fmt_eur(hphc)}/mois en heures pleines / creuses, ")
+
         grilles = " ".join(
             f"Du {fmt_date_fr(p['debut'])} "
             f"{('au ' + fmt_date_fr(p['fin'])) if p.get('fin') else '(en cours)'} : "
-            f"abonnement {fmt_eur(p['abonnement'])}/mois, "
+            f"{abonnement(p)}"
             f"Base {fmt_prix_kwh(p['prix_base'])}, "
             f"HP {fmt_prix_kwh(p['prix_hp'])} et HC {fmt_prix_kwh(p['prix_hc'])}."
             # La grille la plus recente d'abord (10/10/2026).

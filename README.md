@@ -556,7 +556,9 @@ garde une copie quotidienne dans `backups/` (les 30 dernières).
 - `tarifs_reseau.comparaison_edf` : grille EDF Tarif Bleu de référence
   (le tarif réglementé, valable pour tous) utilisée par la vue de
   comparaison, en `periodes` elle aussi (abonnement, prix Base,
-  prix HP, prix HC). EDF révise ses tarifs réglementés au 1er février et
+  prix HP, prix HC). Si l'abonnement n'est pas le même dans les deux
+  options, une période peut porter `abonnement_base` et
+  `abonnement_hphc`. EDF révise ses tarifs réglementés au 1er février et
   au 1er août : ajoutez une période à chaque révision. Les prix se
   relèvent sur particulier.edf.fr, guide « prix du kWh d'électricité »,
   ligne 9 kVA — attention, EDF les publie en **centimes**

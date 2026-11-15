@@ -960,6 +960,28 @@ def periodes_edf(cfg_comparaison: dict) -> list[dict]:
     return sorted(periodes, key=lambda p: str(p["debut"]))
 
 
+def abonnements_edf(periode: dict) -> tuple[float, float]:
+    """Les deux abonnements mensuels d'une période de la grille EDF :
+    (option Base, option Heures pleines / Heures creuses).
+
+    Ils sont le plus souvent égaux, et la grille n'en portait qu'un
+    (`abonnement`). Ils ont pourtant différé (janvier 2026) : une période peut
+    donc donner `abonnement_base` et `abonnement_hphc`. L'ancien champ, seul,
+    vaut toujours pour les deux ; il sert aussi de valeur par défaut à celui
+    des deux nouveaux champs qui manque (15/11/2026).
+    """
+    commun = periode.get("abonnement")
+    base = periode.get("abonnement_base", commun)
+    hphc = periode.get("abonnement_hphc", commun)
+    if base is None or hphc is None:
+        raise ValueError(
+            "config.yaml : dans comparaison_edf, la période du "
+            f"{periode.get('debut', '?')} n'a pas d'abonnement. Écrivez "
+            "« abonnement », ou « abonnement_base » et « abonnement_hphc » "
+            "s'ils diffèrent.")
+    return float(base), float(hphc)
+
+
 def _valeur_periode_series(idx: pd.DatetimeIndex, periodes: list[dict],
                            cle: str) -> pd.Series:
     """Version vectorisee de _valeur_periode sur un index complet : meme
@@ -1199,7 +1221,9 @@ def comparaison_octopus_edf(df_daily: pd.DataFrame,
     l'option Base (prix unique) et l'option Heures Pleines / Heures Creuses.
 
     edf_ref : liste de periodes {debut, fin, abonnement, prix_base, prix_hp,
-    prix_hc}, telle que la renvoie periodes_edf(). Chaque journee est comparee
+    prix_hc}, telle que la renvoie periodes_edf() ; une periode peut aussi
+    porter abonnement_base et abonnement_hphc (voir abonnements_edf).
+    Chaque journee est comparee
     a la grille EDF en vigueur ce jour-la (EDF revise au 1er fevrier et au
     1er aout).
 
@@ -1226,15 +1250,25 @@ def comparaison_octopus_edf(df_daily: pd.DataFrame,
 
     # Grille EDF du jour : abonnement et prix suivent les revisions du tarif
     # reglementaire, comme les prix Octopus suivent les leurs.
-    abo = _valeur_periode_series(out.index, edf_ref, "abonnement")
+    # L'abonnement peut differer d'une option a l'autre (janvier 2026) : chaque
+    # periode est completee de ses deux abonnements, sans toucher a la grille
+    # recue.
+    grille = []
+    for periode in edf_ref:
+        abo_base, abo_hphc = abonnements_edf(periode)
+        grille.append(dict(periode, abonnement_base=abo_base,
+                           abonnement_hphc=abo_hphc))
     edf_base = _valeur_periode_series(out.index, edf_ref, "prix_base")
     edf_hp = _valeur_periode_series(out.index, edf_ref, "prix_hp")
     edf_hc = _valeur_periode_series(out.index, edf_ref, "prix_hc")
     jours_mois = pd.Series(out.index.days_in_month, index=out.index, dtype=float)
-    abo_jour = abo / jours_mois
+    abo_jour_base = _valeur_periode_series(
+        out.index, grille, "abonnement_base") / jours_mois
+    abo_jour_hphc = _valeur_periode_series(
+        out.index, grille, "abonnement_hphc") / jours_mois
 
     out["cout_octopus_eur"] = out["cout_reseau_eur"]
-    out["cout_edf_base_eur"] = out["soutirage_kwh"] * edf_base + abo_jour
+    out["cout_edf_base_eur"] = out["soutirage_kwh"] * edf_base + abo_jour_base
 
     # EDF HP/HC : pour les jours ou le detail HC/HP est renseigne, on applique
     # les prix EDF reels ; sinon on estime via le ratio HC observe.
@@ -1248,7 +1282,8 @@ def comparaison_octopus_edf(df_daily: pd.DataFrame,
     cout_hphc_estime = sout * (
         ratio_hc * edf_hc + (1 - ratio_hc) * edf_hp
     )
-    out["cout_edf_hphc_eur"] = cout_hphc_reel.where(detail_ok, cout_hphc_estime) + abo_jour
+    out["cout_edf_hphc_eur"] = (
+        cout_hphc_reel.where(detail_ok, cout_hphc_estime) + abo_jour_hphc)
 
     out["gain_vs_base_eur"] = out["cout_edf_base_eur"] - out["cout_octopus_eur"]
     out["gain_vs_hphc_eur"] = out["cout_edf_hphc_eur"] - out["cout_octopus_eur"]

@@ -97,8 +97,10 @@ tarifs_reseau:
   # Reference de la vue de comparaison : ce qu'aurait coute le Tarif Bleu
   # d'EDF (tarif reglemente, le meme pour tous), en option Base et en option
   # Heures Pleines / Heures Creuses, compteur 9 kVA. A adapter a la
-  # puissance de votre compteur. L'abonnement est identique en Base et en
-  # HP/HC.
+  # puissance de votre compteur. L'abonnement est le plus souvent le meme en
+  # Base et en HP/HC : ecrivez-le dans "abonnement". S'ils different, ajoutez
+  # "abonnement_base" et "abonnement_hphc" (comme en janvier 2026 ci-dessous) ;
+  # "abonnement" reste alors pour les versions d'avant la 1.53.22.
   #
   # EDF revise ses tarifs reglementes au 1er fevrier et au 1er aout : ajoutez
   # une periode a chaque revision. Prix sur particulier.edf.fr, guide "prix
@@ -109,7 +111,10 @@ tarifs_reseau:
     nom: "EDF"
     offre: "EDF Tarif Bleu"
     periodes:
+      # Janvier 2026 : encore la grille du 01/08/2025, ou l'abonnement n'est
+      # pas le meme dans les deux options.
       - { debut: "2026-01-01", fin: "2026-01-31", abonnement: 19.56,
+          abonnement_base: 19.39, abonnement_hphc: 19.81,
           prix_base: 0.1952, prix_hp: 0.2081, prix_hc: 0.1635 }
       - { debut: "2026-02-01", fin: "2026-07-31", abonnement: 19.56,
           prix_base: 0.1927, prix_hp: 0.2065, prix_hc: 0.1579 }
