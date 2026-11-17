@@ -451,7 +451,7 @@ class DashboardView(BaseView):
             segments = [
                 ([f"☀️ Soleil {fmt_kwh(auto)}", f"☀️ {fmt_kwh(auto)}", "☀️"],
                  auto, CC["production"]),
-                ([f"🏠 Réseau, maison {fmt_kwh(maison)}",
+                ([f"🏠 Réseau, hors véhicule {fmt_kwh(maison)}",
                   f"🏠 Maison {fmt_kwh(maison)}", f"🏠 {fmt_kwh(maison)}",
                   "🏠"], maison, CC["soutirage"]),
                 ([f"🚗 Réseau, véhicule {fmt_kwh(ve)}",
@@ -471,9 +471,10 @@ class DashboardView(BaseView):
             f"Sur {fmt_kwh(conso)} consommés : {fmt_pct(ratio_ap)} de soleil, "
             f"{fmt_pct(100 - ratio_ap)} du réseau"))
         if avec_ve:
-            ligne_ve = (f"🚗 Recharge du véhicule : {fmt_kwh(ve)}, soit "
-                        f"{fmt_pct(ve / sout * 100)} de l'électricité achetée "
-                        "au réseau")
+            # Le total acheté au réseau d'abord, puis la part de la voiture
+            ligne_ve = (f"Acheté au réseau : {fmt_kwh(sout)} au total, "
+                        f"dont 🚗 recharge du véhicule {fmt_kwh(ve)} "
+                        f"({fmt_pct(ve / sout * 100)})")
             if ve_eur > 0:
                 ligne_ve += f", pour {fmt_eur(ve_eur)}"
             vehicule = QLabel(ligne_ve)

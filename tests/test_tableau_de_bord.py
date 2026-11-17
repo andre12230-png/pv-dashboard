@@ -175,8 +175,13 @@ def test_la_part_du_vehicule_se_voit(qapp):
         ["☀️", "🏠", "🚗"]
     assert barre_origine.segments[1][1] == pytest.approx(186.7 - 67.8)
     textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
-    assert "🚗 Recharge du véhicule : 67,8\xa0kWh" in textes
+    # Le total acheté au réseau est écrit, avec la part du véhicule dedans
+    # (« Réseau, maison » seul faisait croire à un total).
+    assert ("Acheté au réseau : 186,7\xa0kWh au total, "
+            "dont 🚗 recharge du véhicule 67,8\xa0kWh") in textes
     assert "8,75\xa0€" in textes
+    assert any("Réseau, hors véhicule" in libs[0]
+               for libs, _, _ in barre_origine.segments)
 
 
 # 985 px : la barre d'une fenetre de 1280 px (moitie de l'ecran de l'auteur)
