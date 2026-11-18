@@ -84,7 +84,9 @@ l'application **le crée vide** et s'ouvre dessus. Trois étapes ensuite :
    gardées), et rien n'est écrit si le
    fichier relu ne donne pas exactement ce qui était voulu. Changer de prix
    ajoute une période (l'ancienne est fermée la veille) au lieu d'écraser
-   l'historique. Le reste (TVA, grille EDF, prix unique d'avant) se règle
+   l'historique ; des prix changés sans changer leur date font d'abord
+   demander s'ils doivent remplacer ceux de tous les mois depuis cette
+   date. Le reste (TVA, grille EDF, prix unique d'avant) se règle
    toujours dans `config.yaml` avec le Bloc-notes.
 2. **Faire entrer les relevés** : onglet **Saisie quotidienne**, boutons
    **Importer…**, ou saisie à la main.

@@ -28,10 +28,11 @@ from PySide6.QtWidgets import (
 import calculations as calc
 from erreurs import erreur_en_clair
 from gui_theme import calendrier_lisible, theme_actif
-from gui_widgets import Card, demander_enregistrement
+from gui_widgets import Card, confirmer, demander_enregistrement
 from reglages import (
     SORTES_RECALAGE,
     ReglagesRefuses,
+    est_la_periode_du_modele,
     libelle_recalage,
     phrase_prime,
     prime_par_kwc_depuis_total,
@@ -610,7 +611,42 @@ class FenetreReglages(QDialog):
     def _reprendre_estimation(self) -> None:
         self.part_hc.setValue(round(self._estimation * 100))
 
+    def _prix_remplacent_le_passe(self) -> date | None:
+        """La date depuis laquelle de nouveaux prix remplaceraient les
+        anciens, quand ils ont ete tapes sans changer la date ; sinon None.
+
+        La case « Ces prix s'appliquent depuis le » s'ouvre sur le debut de
+        la periode en cours : six mois plus tard, des prix changes sans
+        toucher la date recalculaient tous les mois passes, sans un mot
+        (audit du 11-11-2026, N10). Rien a demander si la date a change, si
+        la periode commence aujourd'hui ou plus tard, ou si les anciens
+        prix sont ceux de l'exemple livre (jamais les siens)."""
+        avant, apres = self._etat_initial[0], self.valeurs()
+        prix = ("abonnement", "prix_hp", "prix_hc")
+        if all(avant[c] == apres[c] for c in prix):
+            return None
+        if apres["prix_depuis"] != avant["prix_depuis"]:
+            return None
+        depuis = apres["prix_depuis"]
+        if depuis >= date.today():
+            return None
+        if est_la_periode_du_modele({"debut": depuis.isoformat(),
+                                     **{c: avant[c] for c in prix}}):
+            return None
+        return depuis
+
     def _on_enregistrer(self) -> None:
+        depuis = self._prix_remplacent_le_passe()
+        if depuis is not None and not confirmer(
+                self, "Remplacer les prix des mois passés ?",
+                f"Ces prix remplaceront ceux de tous les mois depuis le "
+                f"{depuis:%d/%m/%Y} : les mois passés seront recalculés "
+                "avec eux.\n\nSi vos prix ont changé plus tard, cliquez sur "
+                "Annuler, puis indiquez la date du changement dans « Ces "
+                "prix s'appliquent depuis le » : les mois d'avant garderont "
+                "leurs anciens prix.",
+                f"Remplacer depuis le {depuis:%d/%m/%Y}"):
+            return
         try:
             self._enregistrer(self.valeurs())
             # Les recalages vivent dans un autre fichier : on les ecrit
