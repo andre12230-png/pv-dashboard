@@ -635,7 +635,61 @@ class FenetreReglages(QDialog):
             return None
         return depuis
 
+    # Au-dela, un prix au kWh est presque toujours une faute de frappe
+    # (des centimes tapes comme des euros : 22 pour 0,22).
+    PRIX_KWH_MAX_VRAISEMBLABLE = 1.0
+
+    def _valeurs_invraisemblables(self) -> list[str]:
+        """Ce qui, parmi les valeurs tapees ou modifiees, parait faux.
+
+        Mise en service en 2052, contrat d'avant la mise en service, cout a
+        0 (la Synthese annoncait « Amortissement atteint »), prix a 0 :
+        tout s'enregistrait (audit du 11-11-2026, N13). Une valeur deja
+        enregistree, et donc deja confirmee, ne fait pas redemander."""
+        avant, v = self._etat_initial[0], self.valeurs()
+
+        def change(*cles: str) -> bool:
+            return any(avant[c] != v[c] for c in cles)
+
+        vente = v["type_vente"] != "aucune"
+        problemes: list[str] = []
+        mes, oa = v["date_mise_en_service"], v["date_debut_contrat_oa"]
+        if mes > date.today() and change("date_mise_en_service"):
+            problemes.append(
+                f"date de mise en service dans le futur ({mes:%d/%m/%Y})")
+        if (vente and oa < mes
+                and change("date_mise_en_service", "date_debut_contrat_oa",
+                           "type_vente")):
+            problemes.append(
+                f"contrat de vente commencé ({oa:%d/%m/%Y}) avant la mise "
+                f"en service ({mes:%d/%m/%Y})")
+        if v["cout_total_eur"] == 0 and change("cout_total_eur"):
+            problemes.append(
+                "coût de l'installation à 0\xa0€ : elle paraîtrait déjà "
+                "remboursée")
+        prix = [("prix_hp", "prix des heures pleines"),
+                ("prix_hc", "prix des heures creuses")]
+        if vente:
+            prix.insert(0, ("prix_oa", "prix de vente"))
+        for cle, nom in prix:
+            p = v[cle]
+            if ((p == 0 or p > self.PRIX_KWH_MAX_VRAISEMBLABLE)
+                    and change(cle, "type_vente")):
+                problemes.append(
+                    f"{nom} à {p:g}\xa0€/kWh".replace(".", ","))
+        return problemes
+
     def _on_enregistrer(self) -> None:
+        problemes = self._valeurs_invraisemblables()
+        if problemes and not confirmer(
+                self, "Valeurs à vérifier",
+                "Ces réglages paraissent invraisemblables :\n\n"
+                + "\n".join(f"  - {p}" for p in problemes)
+                + "\n\nUne faute de frappe les fausserait tous les calculs "
+                "(un prix en centimes tapé en euros : 22 pour 0,22).\n\n"
+                "Si c'en est une, cliquez sur Annuler et corrigez-la.",
+                "Enregistrer quand même", avertissement=True):
+            return
         depuis = self._prix_remplacent_le_passe()
         if depuis is not None and not confirmer(
                 self, "Remplacer les prix des mois passés ?",

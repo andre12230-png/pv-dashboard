@@ -56,7 +56,10 @@ creuses ne doivent pas se chevaucher : écrivez 22:00-08:00 plutôt que
 changement dans « Ces prix s'appliquent depuis le » : les mois d'avant gardent
 leurs anciens prix. Si vous laissez la date, la fenêtre demande d'abord
 confirmation, car les nouveaux prix remplaceraient ceux de tous les mois
-depuis cette date. L'application se
+depuis cette date. Une valeur invraisemblable (mise en service dans le futur,
+contrat de vente d'avant la mise en service, coût à 0\xa0€, prix à 0 ou au-delà
+de 1\xa0€ le kWh) fait aussi poser une question : corrigez, ou enregistrez quand
+même. L'application se
 recharge seule à l'enregistrement. Si vous fermez la fenêtre après un
 changement sans avoir enregistré, elle vous demande quoi en faire.
 L'onglet <b>Paramètres</b> montre ensuite à tout moment ce qui est pris en

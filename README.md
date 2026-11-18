@@ -86,7 +86,9 @@ l'application **le crée vide** et s'ouvre dessus. Trois étapes ensuite :
    ajoute une période (l'ancienne est fermée la veille) au lieu d'écraser
    l'historique ; des prix changés sans changer leur date font d'abord
    demander s'ils doivent remplacer ceux de tous les mois depuis cette
-   date. Le reste (TVA, grille EDF, prix unique d'avant) se règle
+   date, et une valeur invraisemblable (mise en service future, contrat
+   d'avant la mise en service, coût à 0, prix à 0 ou au-delà de 1 €/kWh)
+   fait poser une question avant d'enregistrer. Le reste (TVA, grille EDF, prix unique d'avant) se règle
    toujours dans `config.yaml` avec le Bloc-notes.
 2. **Faire entrer les relevés** : onglet **Saisie quotidienne**, boutons
    **Importer…**, ou saisie à la main.
