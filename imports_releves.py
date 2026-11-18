@@ -1161,6 +1161,12 @@ def parse_enphase_texte(texte: str, notes: list | None = None
 
     totaux: dict[str, float] = {}
     ecartees: list[str] = []
+    # Chaque instant (date et heure, telles qu'ecrites) n'a qu'une valeur.
+    # Un bloc colle deux fois etait additionne : production comptee double
+    # (audit du 11-11-2026, N9). Choix de l'auteur : refuser le fichier. Un
+    # doublon a 0 ne change rien au total et passe : la nuit du passage a
+    # l'heure d'hiver, 2 h a 3 h existe deux fois a l'heure locale.
+    deja_vus: set[str] = set()
     for ligne in texte.splitlines():
         cellules, virgule = _decoupe_ligne(ligne)
         if len(cellules) < 2:
@@ -1177,6 +1183,18 @@ def parse_enphase_texte(texte: str, notes: list | None = None
             if jour not in ecartees:
                 ecartees.append(jour)
             continue
+        # L'heure peut avoir sa propre colonne (« 01/10/2026;12:00;850 »).
+        heure = cellules[1] if _RE_HEURE_SEULE.match(cellules[1]) else ""
+        instant = f"{cellules[0]} {heure}".strip()
+        if instant in deja_vus and valeur != 0:
+            raise ValueError(
+                f"Ce fichier donne deux fois le même moment (« {instant} ») : "
+                "un morceau du rapport a sans doute été copié deux fois. "
+                "L'importer compterait cette production en double.\n\n"
+                "Téléchargez de nouveau le rapport depuis le portail de "
+                "votre onduleur, ou retirez les lignes répétées, puis "
+                "réessayez.")
+        deja_vus.add(instant)
         totaux[jour] = totaux.get(jour, 0.0) + valeur
 
     if not totaux:
