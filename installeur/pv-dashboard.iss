@@ -94,6 +94,7 @@ Source: "{#Racine}config.yaml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Racine}config-local.exemple.yaml"; DestDir: "{app}"; Flags: ignoreversion
 ; L'icône de la fenêtre.
 Source: "{#Racine}pv-dashboard.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Racine}auteur.png"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Gestion Photovoltaïque"; Filename: "{app}\pv-dashboard.exe"; WorkingDir: "{app}"

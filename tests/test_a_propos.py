@@ -102,3 +102,29 @@ def test_l_infobulle_du_numero_reste_lisible(fenetre):
     assert fond == "#ffffdc", fond
     plus_fonce = min(max(c.red(), c.green(), c.blue()) for c in pixels)
     assert plus_fonce <= 60, plus_fonce
+
+
+# --- Fenetre « À propos de l'auteur » (18/11/2026) ---------------------
+
+def test_fenetre_auteur_donne_pseudo_departement_et_garantie():
+    QApplication.instance() or QApplication([])
+    texte = a_propos.AProposAuteurDialog().texte_complet()
+    assert a_propos.AUTEUR_PSEUDO in texte
+    assert "Ardèche" in texte          # le departement, pas la commune
+    assert a_propos.COPYRIGHT_TITULAIRE in texte
+    assert "aucune garantie" in texte
+
+
+def test_le_bouton_auteur_ouvre_la_fenetre_auteur(monkeypatch):
+    ouvertures = []
+    monkeypatch.setattr(a_propos.AProposAuteurDialog, "exec",
+                        lambda self: ouvertures.append(self) or 0)
+    _dialogue().bouton_auteur.click()
+    assert len(ouvertures) == 1
+
+
+def test_la_fenetre_auteur_montre_le_portrait():
+    QApplication.instance() or QApplication([])
+    fenetre = a_propos.AProposAuteurDialog()
+    assert fenetre.portrait is not None
+    assert not fenetre.portrait.pixmap().isNull()

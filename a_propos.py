@@ -7,10 +7,11 @@ si l'utilisateur clique dessus.
 """
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -25,6 +26,10 @@ DEPOT_URL = "https://github.com/andre12230-png/pv-dashboard"
 # Le titulaire du copyright est le meme que dans le fichier LICENSE (un test
 # les compare) : le pseudo public de l'auteur, jamais son nom civil.
 COPYRIGHT_TITULAIRE = "2026 andre12230-png"
+# Fenetre « À propos de l'auteur » : pseudo public et departement seulement
+# (jamais de nom civil ni de commune dans un depot public).
+AUTEUR_PSEUDO = "andre12230-png"
+AUTEUR_LIEU = "Ardèche, France"
 
 
 class AProposDialog(QDialog):
@@ -90,6 +95,11 @@ class AProposDialog(QDialog):
 
         boutons = QHBoxLayout()
         boutons.addStretch()
+        # Second ecran : qui a ecrit le logiciel.
+        self.bouton_auteur = QPushButton("À propos de l'auteur")
+        self.bouton_auteur.clicked.connect(
+            lambda: AProposAuteurDialog(self).exec())
+        boutons.addWidget(self.bouton_auteur)
         fermer = QPushButton("Fermer")
         fermer.setDefault(True)
         fermer.clicked.connect(self.accept)
@@ -102,3 +112,64 @@ class AProposDialog(QDialog):
         return "\n".join(
             e.text() for e in (self.version, self.description,
                                self.copyright, self.garantie, self.licence))
+
+
+class AProposAuteurDialog(QDialog):
+    """« À propos de l'auteur » : pseudo public, departement, copyright."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("À propos de l'auteur")
+        self.setMinimumWidth(420)
+        v = QVBoxLayout(self)
+        v.setSpacing(12)
+
+        # Portrait de l'auteur (auteur.png, livre a cote de l'icone) ; sans
+        # le fichier, la fenetre s'affiche quand meme, sans image.
+        self.portrait = None
+        image = Path(__file__).resolve().parent / "auteur.png"
+        if not image.exists() and getattr(sys, "frozen", False):
+            image = Path(sys.executable).parent / "auteur.png"
+        if image.exists():
+            self.portrait = QLabel()
+            self.portrait.setPixmap(QPixmap(str(image)))
+            self.portrait.setAlignment(Qt.AlignCenter)
+            v.addWidget(self.portrait)
+
+        self.auteur = QLabel(
+            f"<b style='font-size:16pt'>Auteur : {AUTEUR_PSEUDO}</b>")
+        self.auteur.setTextFormat(Qt.RichText)
+        self.auteur.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.auteur)
+
+        self.lieu = QLabel(AUTEUR_LIEU)
+        self.lieu.setAlignment(Qt.AlignCenter)
+        self.lieu.setStyleSheet(f"color:{theme_actif()['text_muted']}")
+        v.addWidget(self.lieu)
+
+        self.copyright = QLabel(f"<b>Copyright © {COPYRIGHT_TITULAIRE}</b>")
+        self.copyright.setTextFormat(Qt.RichText)
+        self.copyright.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.copyright)
+
+        self.garantie = QLabel(
+            "Ce logiciel est fourni sans aucune garantie, dans la mesure "
+            "permise par la loi.")
+        self.garantie.setWordWrap(True)
+        self.garantie.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.garantie)
+
+        boutons = QHBoxLayout()
+        boutons.addStretch()
+        fermer = QPushButton("Fermer")
+        fermer.setDefault(True)
+        fermer.clicked.connect(self.accept)
+        boutons.addWidget(fermer)
+        boutons.addStretch()
+        v.addLayout(boutons)
+
+    def texte_complet(self) -> str:
+        """Tout le texte affiche (sert aux tests)."""
+        return "\n".join(
+            e.text() for e in (self.auteur, self.lieu, self.copyright,
+                               self.garantie))
