@@ -48,6 +48,7 @@ import mise_a_jour
 import pannes
 import reglages
 import sauvegarde_externe
+from accords import pluriel
 from app_data import AppData
 from erreurs import erreur_en_clair
 from fenetre_reglages import FenetreReglages
@@ -1612,10 +1613,18 @@ class MainWindow(QMainWindow):
             jours = (date.today() - dernier).days
             age = f" · Dernier relevé {_age_court(jours)}"
         # Des « · » plutot que des « - » (relecture du 30/09/2026).
+        attente = getattr(self.data, "jours_en_attente", [])
+        if self.data.df.empty and attente:
+            # Seule la production est connue : « 0 jour · Production cumulée
+            # 0,0 kWh » contredisait le Tableau de bord (audit du 11/11/2026,
+            # N15).
+            volume = (f"{pluriel(len(attente), 'journée')} de production, "
+                      "en attente des relevés du réseau")
+        else:
+            volume = (f"{nombre_de_jours(len(self.data.df))} · Production "
+                      f"cumulée {fmt_kwh(self.data.df['production_kwh'].sum())}")
         self.status_bar.showMessage(
-            f"  {nombre_de_jours(len(self.data.df))} · "
-            f"Production cumulée {fmt_kwh(self.data.df['production_kwh'].sum())}"
-            f"{age} · Données : {self.data.releves_path}"
+            f"  {volume}{age} · Données : {self.data.releves_path}"
         )
 
     def _on_data_changed(self) -> None:

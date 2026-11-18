@@ -42,6 +42,7 @@ from views._helpers import (
     fmt_pct,
     fmt_prix_kwh,
     fraicheur_donnees,
+    journees_de_production,
     label_mois_fr,
     libelle_periode,
     notes_donnees,
@@ -487,13 +488,7 @@ class DashboardView(BaseView):
 
     def _carte_releves_reseau_manquants(self, jours) -> QFrame:
         """Production connue, releves du reseau absents : dire ce qui manque."""
-        jours = sorted(jours)
-        n = len(jours)
-        if n == 1:
-            quoi = f"1 journée de production (le {jours[0]:%d/%m/%Y})"
-        else:
-            quoi = (f"{n} journées de production (du {jours[0]:%d/%m/%Y} "
-                    f"au {jours[-1]:%d/%m/%Y})")
+        quoi = journees_de_production(jours)
         card = Card()
         v = QVBoxLayout(card)
         v.setContentsMargins(28, 18, 28, 18)

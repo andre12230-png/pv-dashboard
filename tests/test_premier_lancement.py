@@ -143,6 +143,42 @@ def test_production_seule_le_tableau_de_bord_dit_ce_qui_manque(
         detruire(win)
 
 
+def test_production_seule_la_barre_du_bas_et_les_pages_le_disent(
+        qapp, tmp_path, monkeypatch):
+    """Audit « nouvel utilisateur » du 11/11/2026, N15 : le Tableau de bord
+    disait « 2 journées de production », mais la barre du bas « 0 jour ·
+    Production cumulée 0,0 kWh » et les Relevés « Aucun relevé pour
+    l'instant » : les écrans se contredisaient."""
+    import data_loaders as dl
+    shutil.copy(app_desktop.CONFIG_PATH, tmp_path / "config.yaml")
+    monkeypatch.setattr(app_desktop, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(app_desktop, "CONFIG_PATH", tmp_path / "config.yaml")
+    monkeypatch.setattr(app_desktop, "CONFIG_LOCAL_PATH",
+                        tmp_path / "config-local.yaml")
+    vides = ";" * (len(dl.RELEVES_HEADER) - 2)
+    (tmp_path / "Releves-pv.csv").write_text(
+        ";".join(dl.RELEVES_HEADER) + "\n"
+        + f"01/05/2026;20{vides}\n02/05/2026;18{vides}\n", encoding="utf-8")
+    cfg = app_desktop.normaliser_config(
+        app_desktop._lire_yaml(tmp_path / "config.yaml"))
+    data = app_desktop.build_dataset(cfg)
+    prefs = QSettings(str(tmp_path / "prefs.ini"), QSettings.Format.IniFormat)
+    win = app_desktop.MainWindow(data, prefs)
+    try:
+        barre = win.status_bar.currentMessage()
+        assert not barre.strip().startswith("0 jour"), barre
+        assert "Production cumulée 0,0" not in barre, barre
+        assert "2 journées de production, en attente des relevés du réseau" in barre
+        win._switch_view("transactions")
+        textes = " ".join(lbl.text() for lbl in
+                          win.views["transactions"].findChildren(QLabel))
+        assert "Aucun relevé pour l'instant" not in textes
+        assert "2 journées de production (du 01/05/2026 au 02/05/2026)" in textes
+        assert "Saisie quotidienne" in textes
+    finally:
+        detruire(win)
+
+
 def test_sans_ancien_tarif_les_journees_anciennes_ont_un_prix(
         qapp, tmp_path, monkeypatch):
     # Le modele livre ne declare aucun tarif a prix unique (bleu_base) : la

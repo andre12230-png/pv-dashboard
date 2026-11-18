@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 import reglages
 from app_data import AppData
 from gui_widgets import Card
+from views._helpers import journees_de_production
 
 # Ce que voit une page tant qu'aucun releve n'est entre.
 # Des releves existent, mais pas sur la periode choisie : on dit quoi faire
@@ -31,6 +32,15 @@ MESSAGE_SANS_RELEVE = (
     "Commencez par la page « Saisie quotidienne » : ses boutons "
     "« Importer… » chargent vos fichiers (Enedis, votre onduleur, votre "
     "fournisseur), ou saisissez une journée à la main.")
+
+
+def message_releves_en_attente(jours) -> str:
+    """Ce que voit une page quand seule la production est connue."""
+    return (f"Vos relevés sont bien là : {journees_de_production(jours)}.\n\n"
+            "Il manque encore la consommation et l'injection de ces journées, "
+            "que publie Enedis (ou le rapport de votre onduleur, s'il les "
+            "mesure). Importez-les depuis la page « Saisie quotidienne » : "
+            "rien de ce qui est déjà saisi ne sera perdu.")
 
 
 class BaseView(QWidget):
@@ -85,7 +95,13 @@ class BaseView(QWidget):
         « Aucune donnée. » : seul le tableau de bord guidait le nouvel
         utilisateur (audit du 04/10/2026)."""
         df = getattr(getattr(self, "data", None), "df", None)
-        if df is not None and df.empty:
+        attente = getattr(getattr(self, "data", None), "jours_en_attente", [])
+        if df is not None and df.empty and attente:
+            # Production saisie, rien du reseau : dire la meme chose que le
+            # Tableau de bord, et non « Aucun relevé » (audit du 11/11/2026,
+            # N15 : les ecrans se contredisaient).
+            message = message_releves_en_attente(attente)
+        elif df is not None and df.empty:
             message = MESSAGE_SANS_RELEVE
         elif (message in MESSAGES_PERIODE_VIDE
               and getattr(self, "utilise_periode", True)):

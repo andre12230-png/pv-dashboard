@@ -992,6 +992,20 @@ def phrase_en_attente(jours) -> str:
             "prochain import — rien n'est perdu.")
 
 
+def journees_de_production(jours) -> str:
+    """« 2 journées de production (du 01/05/2026 au 02/05/2026) », ou
+    « 1 journée de production (le 01/05/2026) ».
+
+    Une seule ecriture pour le Tableau de bord, la barre du bas et les autres
+    pages : elles se contredisaient quand seule la production etait saisie
+    (audit « nouvel utilisateur » du 11/11/2026, N15)."""
+    jours = sorted(jours)
+    if len(jours) == 1:
+        return f"1 journée de production (le {jours[0]:%d/%m/%Y})"
+    return (f"{_pluriel(len(jours), 'journée')} de production "
+            f"(du {jours[0]:%d/%m/%Y} au {jours[-1]:%d/%m/%Y})")
+
+
 def resume_import(valeurs: dict[str, str]) -> str:
     """Les kWh d'une colonne importee, a comparer a sa facture : « total
     20,6 kWh, soit 6,9 kWh par jour en moyenne (de 5,2 a 8,1 kWh) ».
