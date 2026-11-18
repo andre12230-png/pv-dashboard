@@ -92,6 +92,16 @@ class StatsView(BaseView):
             int(y) for y in yearly.index
             if debut > pd.Timestamp(int(y), 1, 1) or fin < pd.Timestamp(int(y), 12, 31)
         }
+        # Une journee sans releve de production compte 0 kWh : son annee est
+        # partielle elle aussi, et la tuile dit combien de jours manquent
+        # (audit du 03/11/2026, reste sur le rendement : 2025 sans le 15/02
+        # passait pour complete et tirait la moyenne vers le bas).
+        if "production_absente" in df.columns:
+            absents = (df["production_absente"] > 0).groupby(df.index.year).sum()
+        else:
+            absents = pd.Series(dtype=int)
+        sans_releve = {int(y): int(n) for y, n in absents.items() if n > 0}
+        partielles |= set(sans_releve)
 
         # L'annee que montre le selecteur, meme venu de « Toute la période » ou
         # d'une annee OA : c'est celle que la page doit mettre en avant.
@@ -128,11 +138,15 @@ class StatsView(BaseView):
             mention = " — année choisie" if int(y) == choisie else ""
             if int(y) in partielles:
                 g = df[df.index.year == int(y)]
+                manque = sans_releve.get(int(y), 0)
+                jours_manquants = (
+                    f" — {manque}\xa0jour{'s' if manque > 1 else ''} sans relevé"
+                    if manque else "")
                 cards.append(KpiCard(
                     f"Année {int(y)} — partielle", milliers(int(v)),
                     f"kWh/kWc — du {g.index.min().strftime('%d/%m')} "
-                    f"au {g.index.max().strftime('%d/%m')} — hors moyenne"
-                    f"{mention}",
+                    f"au {g.index.max().strftime('%d/%m')}{jours_manquants}"
+                    f" — hors moyenne{mention}",
                     "warm" if mention else "neutral"))
             else:
                 cards.append(KpiCard(

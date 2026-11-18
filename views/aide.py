@@ -140,7 +140,8 @@ la plus haute. Passez la souris sur le graphique pour lire ces chiffres, mois
 par mois. La tuile de rendement de l'année choisie porte un trait orange et la
 mention « année choisie ». Les mois incomplets
 (mise en service, mois en cours, jour sans relevé) ne sont pas tracés, et les
-années partielles restent hors de la moyenne de rendement.</p>
+années partielles, y compris celles à qui il manque un jour de relevé (la
+tuile dit combien), restent hors de la moyenne de rendement.</p>
 <p><b>Comparer à l'an passé</b> — compare la période choisie en haut à droite
 à la même période un an plus tôt : un mois au même mois de l'année d'avant,
 une année à la précédente, une {annee_oa} à l'{annee_oa} précédente. Sur « Toute la
