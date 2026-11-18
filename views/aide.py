@@ -375,7 +375,10 @@ Enphase — sont <b>totalisés par jour</b>. La <b>journée en cours est
 ignorée</b>, car l'export s'arrête à l'heure où vous l'avez demandé : elle
 serait sous-évaluée. Un rapport qui donne une <b>puissance</b> (en W, en kW ou
 en VA) au lieu d'une énergie est refusé : additionner ses valeurs compterait la
-production deux à quatre fois. Mêmes garanties que l'autre import : aucun doublon,
+production deux à quatre fois. Un fichier qui ne parle que de consommation ou
+d'injection est refusé aussi : il va au bouton du réseau. Et un fichier du
+compteur Enedis (numéro PRM) est signalé dans le récapitulatif, car sa
+« production » est en général votre injection. Mêmes garanties que l'autre import : aucun doublon,
 récapitulatif avant d'appliquer, sauvegarde <code>.bak</code>.</p>
 <p>Pour les deux imports, le <b>récapitulatif dit aussi ce que l'application a
 déduit ou écarté</b> : l'unité, quand l'en-tête du fichier ne la précise pas (Wh ou kWh,

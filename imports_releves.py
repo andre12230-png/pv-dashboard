@@ -1135,6 +1135,27 @@ def parse_enphase_texte(texte: str, notes: list | None = None
             "réseau.\n\nS'il vient de votre gestionnaire de réseau ou de "
             "votre fournisseur, importez-le avec le bouton "
             "« Importer achat au réseau / injection… ».")
+    # Meme regle pour l'injection (audit du 11-11-2026, N8) : un fichier qui
+    # ne parle que de ce que le compteur envoie au reseau remplissait la
+    # colonne Production. Un rapport d'onduleur qui donne production ET
+    # injection passe comme avant.
+    if "injection" in entete and "produ" not in entete:
+        raise ValueError(
+            "Ce fichier parle d'injection, pas de production : il "
+            "remplirait la colonne Production avec ce que votre compteur "
+            "envoie au réseau, qui n'est que le surplus.\n\nImportez-le "
+            "avec le bouton « Importer achat au réseau / injection… ».")
+    # Le fichier du compteur Enedis (numero PRM) appelle souvent
+    # l'injection « production ». Pas de refus : pour qui vend toute sa
+    # production, c'est bien elle. On previent dans le recapitulatif, avant
+    # d'appliquer, comme le bouton du reseau dans l'autre sens.
+    if notes is not None and re.search(r"\bprm\b", entete):
+        notes.append(
+            "Ce fichier vient du compteur du réseau (numéro PRM) : chez "
+            "Enedis, « production » désigne en général votre injection "
+            "(le surplus envoyé au réseau), pas tout ce que vos panneaux "
+            "produisent. Si c'est votre injection, cliquez sur Annuler et "
+            "utilisez plutôt « Importer achat au réseau / injection… ».")
     # Unite lue dans l'entete seulement (audit a blanc du 03-11-2026, D3).
     unite_kwh = _unite_annoncee(_entete_du_fichier(texte).lower())
 

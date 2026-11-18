@@ -407,7 +407,11 @@ par jour** et arrondit au dixième, comme l'affichage Enlighten. La
 **journée en cours est ignorée** (le rapport s'arrête à l'heure de sa
 génération, elle serait sous-évaluée). Un rapport qui donne une
 puissance (W, kW ou VA) au lieu d'une énergie est refusé : ses valeurs
-additionnées compteraient la production deux à quatre fois.
+additionnées compteraient la production deux à quatre fois. Un fichier
+qui ne parle que de consommation ou d'injection est refusé (il va au
+bouton du réseau) ; un fichier du compteur Enedis (numéro PRM) est
+signalé dans le récapitulatif, sa « production » étant en général
+l'injection.
 
 Mêmes garanties que l'autre import : fusion sans doublon, seule la
 colonne Prod_Jour est modifiée, récapitulatif avant d'appliquer et
