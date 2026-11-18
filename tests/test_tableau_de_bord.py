@@ -156,6 +156,62 @@ def test_amortissement_additionne_ventes_economies_et_primes_versees():
         (20000.0 - am["prime_totale"]) / am["gains_an"])
 
 
+def test_les_gains_d_avant_le_premier_releve_comptent():
+    """Audit « nouvel utilisateur » du 11/11/2026, N2 : panneaux plus anciens
+    que les relevés (Enedis ne rend que 36 mois). Tout le coût était retiré,
+    mais rien de ce qui avait été récupéré avant le premier relevé n'était
+    compté : bilan très négatif, faux. Montants inventés et ronds."""
+    from types import SimpleNamespace
+
+    import calculations as calc
+    from views._helpers import amortissement
+
+    debut = pd.Timestamp("2022-06-28").date()
+    jours = pd.date_range("2025-06-28", "2026-06-27", freq="D")
+    df = pd.DataFrame({"revenu_vente_eur": 1.0, "economie_eur": 2.0},
+                      index=jours)
+    df["annee_oa"] = calc.assign_oa_year(df.index, debut).values
+    oa = calc.OAConfig(type="surplus", prix_kwh=0.1, prime_par_kwc=0.0,
+                       prime_duree=0, duree_contrat=20)
+    installation = {"puissance_kwc": 6.0, "cout_total_eur": 10000.0}
+    sans = amortissement(SimpleNamespace(df=df, oa=oa, start_oa=debut,
+                                         cfg={"installation": installation}))
+    avec = amortissement(SimpleNamespace(
+        df=df, oa=oa, start_oa=debut,
+        cfg={"installation": {**installation, "gains_avant_releves_eur": 3000.0}}))
+    assert avec["gains_avant_releves"] == 3000.0
+    assert avec["recupere"] == pytest.approx(sans["recupere"] + 3000.0)
+    # Un ancien config.yaml, sans la ligne : rien ne change.
+    assert sans["gains_avant_releves"] == 0.0
+    # Le capital qui reste a rembourser en tient compte, donc la date aussi.
+    assert avec["reste_a_amortir"] == pytest.approx(sans["reste_a_amortir"] - 3000.0)
+
+
+def test_les_primes_se_comptent_d_apres_le_contrat():
+    """N2, second volet : « 0/5 versements » alors que les cinq étaient
+    touchées, parce que seules les années de contrat présentes dans les
+    relevés comptaient. Contrat de 2021, relevés depuis juin 2025."""
+    from datetime import date
+    from types import SimpleNamespace
+
+    import calculations as calc
+    from views._helpers import amortissement
+
+    debut = date(2021, 6, 28)
+    jours = pd.date_range("2025-06-28", "2026-06-27", freq="D")
+    df = pd.DataFrame({"revenu_vente_eur": 1.0, "economie_eur": 2.0},
+                      index=jours)
+    df["annee_oa"] = calc.assign_oa_year(df.index, debut).values
+    oa = calc.OAConfig(type="surplus", prix_kwh=0.1, prime_par_kwc=100.0,
+                       prime_duree=5, duree_contrat=20)
+    am = amortissement(SimpleNamespace(
+        df=df, oa=oa, start_oa=debut,
+        cfg={"installation": {"puissance_kwc": 6.0, "cout_total_eur": 10000.0}}))
+    # Les cinq annees du contrat sont finies le 27/06/2026.
+    assert am["nb_primes_versees"] == 5
+    assert am["prime_versee"] == pytest.approx(600.0)
+
+
 def test_pas_d_amortissement_sans_releve():
     from types import SimpleNamespace
 

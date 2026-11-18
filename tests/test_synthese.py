@@ -285,6 +285,43 @@ def test_le_tableau_de_bord_dit_d_ou_part_le_remboursement(qapp, donnees):
     assert "avant n'est pas compté" in textes
 
 
+def test_les_gains_d_avant_les_releves_se_voient_partout(qapp, donnees):
+    """Audit du 11/11/2026, N2 : la case « Déjà récupéré avant le premier
+    relevé » de « Mes réglages » compte au Tableau de bord, sur la carte du
+    Bilan et sur la courbe du remboursement."""
+    from gui_widgets import MplCanvas
+    from views.accounts import AccountsView
+    from views.dashboard import DashboardView
+    _quelques_jours(donnees, "2024-03-10", "2025-06-30")
+    donnees.cfg["installation"]["gains_avant_releves_eur"] = 3000.0
+
+    tableau = DashboardView.__new__(DashboardView)
+    tableau.data, tableau.theme = donnees, LIGHT
+    carte = tableau._carte_remboursement()
+    textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
+    assert "n'est pas compté" not in textes
+    assert f"{fmt_eur(3000.0)} d'avant le premier relevé" in textes
+
+    vue = AccountsView(donnees, LIGHT)
+    vue.refresh("all")
+    textes = " ".join(lbl.text() for lbl in vue.findChildren(QLabel))
+    assert f"dont {fmt_eur(3000.0)} d'avant les relevés" in textes
+    courbe = next(ligne for c in vue.findChildren(MplCanvas)
+                  for ligne in c.fig.axes[0].get_lines()
+                  if ligne.get_label().startswith("Récupéré"))
+    assert courbe.get_ydata()[0] >= 3000.0
+
+
+def test_sans_gains_d_avant_le_tableau_de_bord_dit_ou_les_indiquer(qapp, donnees):
+    from views.dashboard import DashboardView
+    _quelques_jours(donnees, "2024-03-10", "2025-06-30")
+    tableau = DashboardView.__new__(DashboardView)
+    tableau.data, tableau.theme = donnees, LIGHT
+    carte = tableau._carte_remboursement()
+    textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
+    assert "« Mes réglages »" in textes
+
+
 # --- Les hypotheses de la projection (relecture du 16/10/2026) ------------
 # La note du temps de retour est tout en bas de la page, loin des pointilles :
 # on lisait la date du remboursement sans ce qu'elle suppose.

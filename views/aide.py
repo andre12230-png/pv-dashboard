@@ -554,7 +554,11 @@ tableau de bord donnent le détail, vos chiffres à l'appui.</p>
 <p><b>Abonnement</b> — part fixe de la facture d'électricité, payée chaque
 mois quelle que soit la consommation. Comptée dans l'achat au réseau.</p>
 <p><b>Bilan de l'installation</b> — vente + économies + primes − coût de
-l'installation (Synthèse financière) : où en est le remboursement.</p>
+l'installation (Synthèse financière) : où en est le remboursement. Vos
+panneaux sont plus anciens que vos relevés (Enedis ne rend que 36 mois) ?
+Indiquez dans « Mes réglages », case « Déjà récupéré avant le premier
+relevé », vos ventes et économies d'avant, sans les primes : elles se
+comptent d'après les dates du contrat.</p>
 <p><b>Amortissement</b> — moment où les gains cumulés égalent le coût de
 l'installation ({invest}).</p>
 <p><b>Temps de retour</b> — durée estimée pour rembourser l'investissement

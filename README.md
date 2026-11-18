@@ -531,7 +531,12 @@ garde une copie quotidienne dans `backups/` (les 30 dernières).
 
 - `installation` : puissance, coût, dates. La **puissance** sert aussi au
   titre de la fenêtre, à la Notice et au plafond de saisie (10 kWh par kWc :
-  60 kWh sur 6 kWc, 90 sur 9 kWc)
+  60 kWh sur 6 kWc, 90 sur 9 kWc). `gains_avant_releves_eur` (facultatif,
+  0 par défaut, case « Déjà récupéré avant le premier relevé » de « Mes
+  réglages ») : ventes et économies d'avant vos relevés, primes non
+  comprises, pour des panneaux plus anciens que les 36 mois que rend Enedis.
+  Il compte dans le bilan et le remboursement. Les primes versées se
+  comptent d'après les dates du contrat, relevés présents ou non
 - `oa` : type de vente (`surplus`, `totale` ou `aucune`), acheteur
   (facultatif, `EDF OA` par défaut), prix de rachat (€/kWh), prime autoconso
   (€/kWc, durée — vente du surplus seulement), durée du contrat

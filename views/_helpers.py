@@ -263,18 +263,30 @@ def amortissement(data) -> dict | None:
     installation = data.cfg["installation"]
     prime_an = calc.prime_annuelle(installation["puissance_kwc"], oa)
     # EDF OA facture la prime APRES la fin de chaque annee OA (facture
-    # anniversaire) : regle commune avec la vue Annees OA.
-    nb_primes = sum(1 for a in df["annee_oa"].unique()
-                    if calc.prime_est_versee(data.start_oa, int(a), oa))
+    # anniversaire) : regle commune avec la vue Annees OA. Comptee d'apres
+    # les dates du contrat, comme la courbe de la Synthese : seules les
+    # annees presentes dans les releves comptaient, et des panneaux plus
+    # anciens que les 36 mois d'Enedis affichaient « 0/5 versements »
+    # (audit du 11/11/2026, N2).
+    nb_primes = (sum(1 for n in range(1, oa.prime_duree + 1)
+                     if calc.prime_est_versee(data.start_oa, n, oa))
+                 if data.start_oa is not None else 0)
     revenu = float(df["revenu_vente_eur"].sum())
     eco = float(df["economie_eur"].sum())
     invest = float(installation["cout_total_eur"])
+    # Ventes et economies d'avant le premier releve (« Mes réglages »), sans
+    # les primes, comptees a part d'apres le contrat : sans lui, des panneaux
+    # plus anciens que les 36 mois d'Enedis paraissaient loin d'etre
+    # rembourses (audit du 11/11/2026, N2). Il compte dans ce qui est
+    # recupere et dans ce qui reste a rembourser, pas dans le rythme annuel :
+    # on ne sait pas sur combien d'annees il s'est forme.
+    gains_avant = float(installation.get("gains_avant_releves_eur") or 0)
     # Chaque jour de releve compte : du 1er au 7 juin, c'est 7 jours, pas 6.
     jours = (df.index.max() - df.index.min()).days + 1
     annees = jours / 365.25
     prime_versee = prime_an * nb_primes
     prime_totale = prime_an * oa.prime_duree
-    reste = invest - prime_totale
+    reste = invest - prime_totale - gains_avant
     # Avant un an de releves, pas de rythme annuel ni de temps de retour :
     # quelques semaines d'ete ou d'hiver, multipliees jusqu'a faire un an,
     # donnaient un temps de retour faux de plusieurs annees (audit du
@@ -302,7 +314,8 @@ def amortissement(data) -> dict | None:
         "gains_an": gains_an,
         "reste_a_amortir": reste,
         "roi_an": roi_an,
-        "recupere": revenu + eco + prime_versee,
+        "gains_avant_releves": gains_avant,
+        "recupere": revenu + eco + prime_versee + gains_avant,
     }
 
 

@@ -125,7 +125,11 @@ class AccountsView(BaseView):
                         "Amorti progressivement",
                         self.theme["debit"], "🏡", "debit"),
             AccountCard("Bilan de l'installation",
-                        self._recettes().capitalize() + " − installation",
+                        self._recettes().capitalize() + " − installation"
+                        # Case « Déjà récupéré » (audit du 11/11/2026, N2).
+                        + (f", dont {fmt_eur(am['gains_avant_releves'])} "
+                           "d'avant les relevés"
+                           if am["gains_avant_releves"] > 0 else ""),
                         fmt_eur(bilan_global, signed=True),
                         "Amortissement atteint" if bilan_global >= 0 else "Amortissement en cours",
                         self.theme["credit"] if bilan_global >= 0 else self.theme["debit"],
@@ -250,7 +254,10 @@ class AccountsView(BaseView):
         else:
             prime_monthly = pd.Series(0.0, index=monthly_rev.index)
 
-        recupere = monthly_rev + monthly_eco + prime_monthly
+        # La courbe part de ce qui etait deja recupere avant le premier
+        # releve (« Mes réglages », audit du 11/11/2026, N2), pas de zero.
+        recupere = (monthly_rev + monthly_eco + prime_monthly
+                    + (am["gains_avant_releves"] if am else 0.0))
 
         canvas = MplCanvas(width=8, height=3.6, dpi=100)
         canvas.setMinimumHeight(320)

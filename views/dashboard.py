@@ -630,9 +630,15 @@ class DashboardView(BaseView):
         except (KeyError, TypeError, ValueError):
             mes = None
         avant = ""
-        if mes is not None and premier - mes > pd.Timedelta(days=31):
+        if am["gains_avant_releves"] > 0:
+            # Case « Déjà récupéré » de « Mes réglages » (audit du
+            # 11/11/2026, N2).
+            avant = (f" Dont {fmt_eur(am['gains_avant_releves'])} d'avant le "
+                     "premier relevé, d'après « Mes réglages ».")
+        elif mes is not None and premier - mes > pd.Timedelta(days=31):
             avant = (f" Mise en service le {mes:%d/%m/%Y} : ce que "
-                     "l'installation a rapporté avant n'est pas compté.")
+                     "l'installation a rapporté avant n'est pas compté. "
+                     "Indiquez-le dans « Mes réglages » (« Déjà récupéré »).")
         card = Card(titre="Remboursement de l'installation",
                     sous_titre=sous_titre)
         v = card.corps

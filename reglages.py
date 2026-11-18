@@ -119,6 +119,24 @@ def _part_hc(contrat: dict) -> float:
     return _part_hc_estimee(contrat) if valeur is None else float(valeur)
 
 
+# Ce que l'installation avait deja rapporte avant le premier releve (ventes,
+# primes, economies) : Enedis ne rend que 36 mois, et des panneaux plus
+# anciens paraissaient loin d'etre rembourses (audit du 11/11/2026, N2).
+# Ligne facultative de la section installation, ecrite seulement si on la
+# remplit : un ancien config.yaml reste lu tel quel.
+CLE_GAINS_AVANT = "gains_avant_releves_eur"
+
+
+def _gains_avant_change(inst: dict, v: dict) -> bool:
+    """Faut-il ecrire la ligne ? Jamais pour poser 0 la ou elle manque."""
+    if "gains_avant_releves_eur" not in v:
+        return False
+    nouveau = float(v["gains_avant_releves_eur"] or 0)
+    if CLE_GAINS_AVANT not in inst:
+        return nouveau != 0
+    return float(inst.get(CLE_GAINS_AVANT) or 0) != nouveau
+
+
 def lire_reglages(cfg: dict) -> dict:
     """Les reglages modifiables, tels qu'ils sont aujourd'hui.
 
@@ -135,6 +153,9 @@ def lire_reglages(cfg: dict) -> dict:
     return {
         "puissance_kwc": float(inst.get("puissance_kwc") or 0),
         "cout_total_eur": float(inst.get("cout_total_eur") or 0),
+        # Facultatif : absent d'un ancien fichier, il vaut 0 (audit du
+        # 11/11/2026, N2).
+        "gains_avant_releves_eur": float(inst.get(CLE_GAINS_AVANT) or 0),
         "date_mise_en_service": _date(
             inst.get("date_mise_en_service") or aujourdhui),
         "date_debut_contrat_oa": _date(
@@ -439,6 +460,8 @@ def reglages_attendus(cfg: dict, v: dict) -> dict:
         cible = {"installation": inst, "oa": oa, "prime": prime}[bloc]
         if _change(cible.get(cle), v[cle_v], cle_v):
             cible[cle] = _valeur_attendue(v[cle_v], cle_v)
+    if _gains_avant_change(inst, v):
+        inst[CLE_GAINS_AVANT] = float(v["gains_avant_releves_eur"])
     if "type_vente" in v and _type_vente(oa) != v["type_vente"]:
         oa["type"] = v["type_vente"]
     if "acheteur" in v and _acheteur(oa) != v["acheteur"]:
@@ -545,6 +568,11 @@ def appliquer_reglages(texte: str, cfg: dict, v: dict) -> str:
             continue
         if _change(blocs[bloc].get(cle), v[cle_v], cle_v):
             _poser(lignes, _CHEMINS[bloc] + [cle], _valeur_texte(v[cle_v], cle_v))
+    # Gains d'avant les releves : ligne ajoutee a la section installation
+    # la premiere fois qu'on la remplit.
+    if _gains_avant_change(inst, v):
+        _poser_ou_ajouter(lignes, ["installation"], CLE_GAINS_AVANT,
+                          _nombre(float(v["gains_avant_releves_eur"])))
     # Type de vente et acheteur : ecrits seulement s'ils changent, ajoutes en
     # tete de la section oa s'ils n'y etaient pas.
     if "type_vente" in v and _type_vente(oa) != v["type_vente"]:

@@ -184,15 +184,27 @@ class FenetreReglages(QDialog):
         # --- Mon installation ------------------------------------------
         self.puissance = _nombre(valeurs["puissance_kwc"], 2, " kWc", 100)
         self.cout = _nombre(valeurs["cout_total_eur"], 0, " €", 1_000_000)
+        # Ventes et economies d'avant le premier releve (audit du 11/11/2026,
+        # N2) : Enedis ne rend que 36 mois, l'installation peut etre plus
+        # ancienne. Facultatif, 0 par defaut.
+        self.gains_avant = _nombre(
+            valeurs.get("gains_avant_releves_eur", 0), 0, " €", 1_000_000)
+        self.gains_avant.setToolTip(
+            "Ventes et économies de vos années sans relevé dans l'application, "
+            "primes non comprises (elles se comptent d'après le contrat). "
+            "Laissez 0 si vos relevés commencent à la mise en service.")
         self.mise_en_service = _date(valeurs["date_mise_en_service"])
         self.debut_oa = _date(valeurs["date_debut_contrat_oa"])
         v.addWidget(self._groupe("Mon installation", [
             ("Puissance des panneaux", self.puissance),
             ("Coût total, pose comprise", self.cout),
+            ("Déjà récupéré avant le premier relevé", self.gains_avant),
             ("Date de mise en service", self.mise_en_service),
             ("Début du contrat de vente", self.debut_oa),
         ], "L'année du contrat de vente commence à sa date de début et dure "
-           "un an. Sans vente, cette date ne sert pas."))
+           "un an. Sans vente, cette date ne sert pas. « Déjà récupéré » : "
+           "ventes et économies d'avant vos relevés, sans les primes ; 0 si "
+           "vos relevés commencent à la mise en service."))
 
         # --- Ma vente d'electricite ---------------------------------------
         # Vente du surplus (avec prime), de toute la production, ou pas de
@@ -537,6 +549,7 @@ class FenetreReglages(QDialog):
         return {
             "puissance_kwc": round(self.puissance.value(), 2),
             "cout_total_eur": round(self.cout.value(), 0),
+            "gains_avant_releves_eur": round(self.gains_avant.value(), 0),
             "date_mise_en_service": _en_date(self.mise_en_service),
             "date_debut_contrat_oa": _en_date(self.debut_oa),
             "prix_oa": round(self.prix_oa.value(), 4),

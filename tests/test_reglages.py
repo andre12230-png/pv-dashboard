@@ -181,6 +181,24 @@ def test_un_nom_absent_est_ajoute():
     assert relu["tarifs_reseau"]["octopus_hphc"]["nom"] == "Engie"
 
 
+def test_les_gains_d_avant_les_releves_s_ajoutent_a_l_installation():
+    """Ligne facultative (audit du 11/11/2026, N2) : absente d'un ancien
+    fichier, elle vaut 0 et n'est écrite que si on la remplit."""
+    assert rg.lire_reglages(yaml.safe_load(ANCIEN))["gains_avant_releves_eur"] == 0
+    nouveau, relu = _appliquer(ANCIEN, gains_avant_releves_eur=3000.0)
+    assert relu["installation"]["gains_avant_releves_eur"] == 3000.0
+    # Les lignes d'avant ne bougent pas, commentaire compris.
+    assert 'date_debut_contrat_oa: "2022-07-01"  # debut annee OA 1' in nouveau
+    # Remise à zéro : la ligne reste, à 0.
+    _, relu = _appliquer(nouveau, gains_avant_releves_eur=0.0)
+    assert relu["installation"]["gains_avant_releves_eur"] == 0.0
+
+
+def test_sans_gains_d_avant_les_releves_le_fichier_ne_bouge_pas():
+    _, relu = _appliquer(ANCIEN, gains_avant_releves_eur=0.0)
+    assert "gains_avant_releves_eur" not in relu["installation"]
+
+
 def test_les_fins_de_ligne_windows_sont_gardees():
     crlf = ANCIEN.replace("\n", "\r\n")
     nouveau, _ = _appliquer(crlf, puissance_kwc=9.0)
