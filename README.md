@@ -448,7 +448,9 @@ Les deux lecteurs ne connaissent pas de marque : ils acceptent **tout export
 "date + valeur"**, vérifié sur des exports type SolarEdge, Huawei et un
 fournisseur autre qu'Octopus.
 
-- dates **françaises** (`01/08/2026`) ou **ISO** (`2026-08-01`) ;
+- dates **françaises** (`01/08/2026`) ou **ISO** (`2026-08-01`) ; un
+  fichier aux dates à l'américaine (mois/jour, trahi par une date comme
+  `10/13/2026`) est refusé plutôt que rangé au mauvais mois ;
 - valeurs en **Wh** ou en **kWh**, unité lue dans l'en-tête ou devinée ;
 - séparateur **`;`**, **`,`** ou **tabulation** ; lignes d'en-tête ignorées ;
 - **production** : pas infrajournalier (15 minutes chez Enphase, avec

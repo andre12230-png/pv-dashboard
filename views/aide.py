@@ -367,7 +367,10 @@ choisissez <b>Énergie mensuelle</b> et le mois, puis <b>Rapport par email</b> ;
 enregistrez la pièce jointe reçue et ouvrez-la avec ce bouton.</p>
 <p>Une <b>autre marque d'onduleur</b> convient tout aussi bien : le lecteur ne
 demande qu'un fichier « date + valeur », en Wh ou en kWh, quel que soit le
-séparateur. Les relevés plus fins qu'une journée — toutes les 15 minutes chez
+séparateur. Les dates doivent être écrites jour/mois/année ou année-mois-jour :
+un fichier à l'américaine (mois/jour, reconnu à une date comme 10/13/2026) est
+refusé, pour les deux imports, plutôt que de ranger des jours au mauvais mois.
+Les relevés plus fins qu'une journée — toutes les 15 minutes chez
 Enphase — sont <b>totalisés par jour</b>. La <b>journée en cours est
 ignorée</b>, car l'export s'arrête à l'heure où vous l'avez demandé : elle
 serait sous-évaluée. Un rapport qui donne une <b>puissance</b> (en W, en kW ou

@@ -288,6 +288,7 @@ def parse_enedis_csv_texte(texte: str, notes: list | None = None
     # ferait sinon passer pour un releve (audit du 11/11/2026, N4).
     if _annonce_une_puissance(_entete_du_fichier(texte)):
         raise ValueError(_MESSAGE_PUISSANCE)
+    _refuser_dates_mois_jour(texte)  # dates a l'americaine (N6)
     colonne = _type_de_donnees(texte)
     # « Production » sans « injection » : chez Enedis c'est l'injection, mais
     # c'est aussi le mot d'un export d'onduleur passe par le mauvais bouton,
@@ -443,6 +444,7 @@ def parse_octopus_suivi_conso(texte: str, notes: list | None = None
     du parseur generique parse_enedis_csv). Leve ValueError si une seule des
     deux colonnes est presente.
     """
+    _refuser_dates_mois_jour(texte)  # dates a l'americaine (N6)
     entetes: dict[int, str] | None = None
     resultat: dict[str, dict[str, str]] = {}
     ecartees: list[str] = []
@@ -1026,6 +1028,35 @@ def parse_enedis_fichier(path: str, notes: list | None = None
 _RE_DATE_HEURE_FR = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)")
 
 
+def _refuser_dates_mois_jour(texte: str) -> None:
+    """Refuse un fichier ecrit mois/jour/annee (export « a l'americaine »).
+
+    Audit du 11/11/2026, N6 : « 10/01/2026 » (1er octobre) etait range au
+    10 janvier, et « 10/13/2026 », illisible en jour/mois, disparaissait sans
+    un mot. Une date dont le deuxieme nombre depasse 12 (le 13e « mois »)
+    prouve l'ordre mois/jour : on refuse le fichier entier plutot que de
+    ranger les autres jours au mauvais mois (« refuser de deviner »). Limite :
+    un fichier ou aucun jour ne depasse 12 ne se distingue pas d'un fichier
+    francais."""
+    for ligne in texte.splitlines():
+        cellules, _virgule = _decoupe_ligne(ligne)
+        if not cellules:
+            continue
+        m = _RE_DATE_HEURE_FR.match(cellules[0].strip())
+        if not m:
+            continue
+        premier, deuxieme = int(m.group(1)), int(m.group(2))
+        if 1 <= premier <= 12 and 13 <= deuxieme <= 31:
+            date_vue = m.group(0)
+            raise ValueError(
+                f"Les dates de ce fichier sont écrites mois/jour/année, à "
+                f"l'américaine : « {date_vue} » n'existe pas en jour/mois "
+                f"(il n'y a pas de {deuxieme}e mois). L'importer rangerait "
+                "des jours au mauvais mois.\n\nRéglez l'export du portail "
+                "en français (dates jour/mois/année) ou au format "
+                "année-mois-jour (2026-10-01), puis réessayez.")
+
+
 def _parse_jour_any(s: str) -> str | None:
     """Comme _parse_date_any mais accepte une heure derriere la date, et une
     annee sur deux chiffres (fichiers importes seulement)."""
@@ -1096,6 +1127,7 @@ def parse_enphase_texte(texte: str, notes: list | None = None
     # meme regle que l'import du reseau.
     if _annonce_une_puissance(entete):
         raise ValueError(_MESSAGE_PUISSANCE_PRODUCTION)
+    _refuser_dates_mois_jour(texte)  # dates a l'americaine (N6)
     if any(m in entete for m in _MOTS_CONSO) and "produ" not in entete:
         raise ValueError(
             "Ce fichier parle de consommation, pas de production : il "
