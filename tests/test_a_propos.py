@@ -13,8 +13,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QEvent, QPoint, Qt  # noqa: E402
-from PySide6.QtGui import QMouseEvent  # noqa: E402
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel  # noqa: E402
 from test_menu import fenetre  # noqa: E402,F401  (la fenetre de test du menu)
 
@@ -54,23 +53,27 @@ def _etiquette_version(fenetre):
     return bandeau.findChild(QLabel, "BrandVersion")
 
 
-def test_clic_sur_la_version_ouvre_a_propos(fenetre, monkeypatch):
+def test_le_bouton_a_propos_du_bandeau_ouvre_la_fenetre(fenetre, monkeypatch):
+    """Un vrai bouton en pied de bandeau (plus lisible qu'un clic sur le
+    numero de version, qui reste un simple texte)."""
+    from PySide6.QtWidgets import QPushButton
+
     ouvertures = []
     monkeypatch.setattr(a_propos.AProposDialog, "exec",
                         lambda self: ouvertures.append(self) or 0)
-    etiquette = _etiquette_version(fenetre)
-    assert etiquette.text() == f"v{app_desktop.APP_VERSION}"
-    clic = QMouseEvent(QEvent.MouseButtonPress, QPoint(2, 2),
-                       Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
-    etiquette.mousePressEvent(clic)
+    boutons = [b for b in fenetre.findChildren(QPushButton)
+               if b.objectName() == "BoutonAPropos"]
+    assert len(boutons) == 1
+    assert "propos" in boutons[0].text()
+    boutons[0].click()
     assert len(ouvertures) == 1
     assert app_desktop.APP_VERSION in ouvertures[0].texte_complet()
 
 
-def test_la_version_annonce_son_role(fenetre):
+def test_la_version_reste_affichee_sans_etre_un_lien(fenetre):
     etiquette = _etiquette_version(fenetre)
-    assert "propos" in etiquette.toolTip()
-    assert etiquette.cursor().shape() == Qt.PointingHandCursor
+    assert etiquette.text() == f"v{app_desktop.APP_VERSION}"
+    assert etiquette.cursor().shape() != Qt.PointingHandCursor
 
 
 def test_l_infobulle_du_numero_reste_lisible(fenetre):

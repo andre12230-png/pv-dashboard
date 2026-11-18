@@ -1,7 +1,7 @@
 """« À propos de Gestion Photovoltaïque » : version, licence, auteur, depot.
 
-Meme fenetre que dans Pecule. Ouverte par un clic sur le numero de version,
-en bas du bandeau de gauche (lien discret : le bandeau ne grandit pas). Rien
+Meme fenetre que dans Pecule. Ouverte par le bouton « À propos » du pied du
+bandeau de gauche (petit : le bandeau ne grandit pas). Rien
 n'est envoye nulle part : le lien du depot ne s'ouvre dans le navigateur que
 si l'utilisateur clique dessus.
 """
