@@ -82,15 +82,8 @@ class AProposDialog(QDialog):
         self.garantie.setAlignment(Qt.AlignCenter)
         v.addWidget(self.garantie)
 
-        self.licence = QLabel(
-            f"Logiciel libre, sous licence MIT.<br>"
-            f"<a href='{DEPOT_URL}'>{DEPOT_URL}</a>")
-        self.licence.setTextFormat(Qt.RichText)
+        self.licence = QLabel("Logiciel libre, sous licence MIT.")
         self.licence.setAlignment(Qt.AlignCenter)
-        # Le lien s'ouvre dans le navigateur, a la demande seulement.
-        self.licence.setOpenExternalLinks(False)
-        self.licence.linkActivated.connect(
-            lambda adresse: QDesktopServices.openUrl(QUrl(adresse)))
         v.addWidget(self.licence)
 
         boutons = QHBoxLayout()
@@ -100,6 +93,12 @@ class AProposDialog(QDialog):
         self.bouton_auteur.clicked.connect(
             lambda: AProposAuteurDialog(self).exec())
         boutons.addWidget(self.bouton_auteur)
+        # « Page du projet » : un bouton, comme dans Recharges VE ; le
+        # navigateur ne s'ouvre qu'au clic.
+        self.bouton_depot = QPushButton("🌐 Page du projet sur GitHub")
+        self.bouton_depot.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(DEPOT_URL)))
+        boutons.addWidget(self.bouton_depot)
         fermer = QPushButton("Fermer")
         fermer.setDefault(True)
         fermer.clicked.connect(self.accept)

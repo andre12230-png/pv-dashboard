@@ -33,7 +33,6 @@ def test_le_dialogue_donne_version_licence_et_depot():
     assert "9.9.9" in texte
     assert "MIT" in texte
     assert "aucune garantie" in texte
-    assert a_propos.DEPOT_URL in texte
     # L'application ne se connecte a rien : la fenetre le rappelle.
     assert "ne se connecte" in texte
 
@@ -131,3 +130,16 @@ def test_la_fenetre_auteur_montre_le_portrait():
     fenetre = a_propos.AProposAuteurDialog()
     assert fenetre.portrait is not None
     assert not fenetre.portrait.pixmap().isNull()
+
+
+def test_le_bouton_du_depot_ouvre_la_page_du_projet(monkeypatch):
+    """Comme dans Recharges VE : un bouton « 🌐 Page du projet sur GitHub »
+    a cote de « À propos de l'auteur » et « Fermer » (plus de lien ecrit)."""
+    ouvertes = []
+    monkeypatch.setattr(a_propos.QDesktopServices, "openUrl",
+                        lambda url: ouvertes.append(url.toString()) or True)
+    dialogue = _dialogue()
+    assert "Page du projet" in dialogue.bouton_depot.text()
+    dialogue.bouton_depot.click()
+    assert ouvertes == [a_propos.DEPOT_URL]
+    assert a_propos.DEPOT_URL not in dialogue.texte_complet()

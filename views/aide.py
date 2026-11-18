@@ -168,8 +168,10 @@ bouton <b>Modifier mes réglages</b> pour la changer. En bas de la page,
 au tout premier lancement. Un changement s'applique au
 prochain démarrage de l'application, quel que soit le réglage de Windows.</p>
 <p><b>À propos</b> — le bouton « À propos », en bas du bandeau de
-gauche, à côté du numéro de version, ouvre la fenêtre « À propos » : version, licence, et le bouton
-<b>À propos de l'auteur</b>, qui présente l'auteur du logiciel.</p>
+gauche, à côté du numéro de version, ouvre la fenêtre « À propos » :
+version, licence, et les boutons <b>Page du projet sur GitHub</b>
+(ouvre la page du logiciel dans le navigateur, seulement à votre clic)
+et <b>À propos de l'auteur</b>, qui présente l'auteur du logiciel.</p>
 <p><b>Votre avis</b> — signaler un problème ou proposer une idée : ouvre un
 court questionnaire dans votre navigateur, après avoir copié dans le
 presse-papiers le numéro de version et celui de Windows, à coller dans la
