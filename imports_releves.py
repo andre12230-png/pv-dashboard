@@ -159,6 +159,18 @@ _MESSAGE_PUISSANCE = (
     "Téléchargez plutôt la consommation (ou l'injection) quotidienne, en "
     "kWh ou en Wh, une valeur par jour.")
 
+# Meme refus pour la production (audit du 11/11/2026, N5) : un rapport qui
+# donne la puissance moyenne de chaque demi-heure etait additionne comme de
+# l'energie (le double au pas d'une demi-heure, le quadruple au quart
+# d'heure). On ne convertit pas les W en Wh : il faudrait connaitre le pas
+# de temps, et il n'est pas toujours sur.
+_MESSAGE_PUISSANCE_PRODUCTION = (
+    "Ce fichier donne une puissance (en W, en kW ou en VA), pas une énergie "
+    "(en Wh ou en kWh) : additionner ses valeurs compterait votre "
+    "production deux à quatre fois.\n\nTéléchargez plutôt l'énergie "
+    "produite, en Wh ou en kWh, par exemple le rapport Enphase « Énergie "
+    "mensuelle » ou le rapport quotidien de votre onduleur.")
+
 
 def _annonce_une_puissance(entete: str) -> bool:
     """L'en-tete du fichier annonce-t-il une puissance plutot qu'une energie ?"""
@@ -1080,6 +1092,10 @@ def parse_enphase_texte(texte: str, notes: list | None = None
     # parle de consommation SANS parler de production : un rapport qui donne
     # les deux, ou qui n'a pas d'en-tete, passe comme avant.
     entete = _entete_du_fichier(texte).lower()
+    # Une puissance (W, kW, VA) n'est pas une energie : refus (N5), avec la
+    # meme regle que l'import du reseau.
+    if _annonce_une_puissance(entete):
+        raise ValueError(_MESSAGE_PUISSANCE_PRODUCTION)
     if any(m in entete for m in _MOTS_CONSO) and "produ" not in entete:
         raise ValueError(
             "Ce fichier parle de consommation, pas de production : il "

@@ -370,7 +370,9 @@ demande qu'un fichier « date + valeur », en Wh ou en kWh, quel que soit le
 séparateur. Les relevés plus fins qu'une journée — toutes les 15 minutes chez
 Enphase — sont <b>totalisés par jour</b>. La <b>journée en cours est
 ignorée</b>, car l'export s'arrête à l'heure où vous l'avez demandé : elle
-serait sous-évaluée. Mêmes garanties que l'autre import : aucun doublon,
+serait sous-évaluée. Un rapport qui donne une <b>puissance</b> (en W, en kW ou
+en VA) au lieu d'une énergie est refusé : additionner ses valeurs compterait la
+production deux à quatre fois. Mêmes garanties que l'autre import : aucun doublon,
 récapitulatif avant d'appliquer, sauvegarde <code>.bak</code>.</p>
 <p>Pour les deux imports, le <b>récapitulatif dit aussi ce que l'application a
 déduit ou écarté</b> : l'unité, quand l'en-tête du fichier ne la précise pas (Wh ou kWh,

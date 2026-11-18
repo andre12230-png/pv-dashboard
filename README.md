@@ -405,7 +405,9 @@ depuis le rapport officiel Enlighten :
 Le rapport donne la production toutes les 15 minutes : l'app **totalise
 par jour** et arrondit au dixième, comme l'affichage Enlighten. La
 **journée en cours est ignorée** (le rapport s'arrête à l'heure de sa
-génération, elle serait sous-évaluée).
+génération, elle serait sous-évaluée). Un rapport qui donne une
+puissance (W, kW ou VA) au lieu d'une énergie est refusé : ses valeurs
+additionnées compteraient la production deux à quatre fois.
 
 Mêmes garanties que l'autre import : fusion sans doublon, seule la
 colonne Prod_Jour est modifiée, récapitulatif avant d'appliquer et
