@@ -154,7 +154,7 @@ APP_NAME = "Gestion Photovoltaique"
 # APP_NAME garde sa forme d'origine : c'est le nom de l'application pour Qt,
 # qu'il vaut mieux ne pas changer d'une version a l'autre (29/09/2026).
 NOM_AFFICHE = "Gestion Photovoltaïque"
-APP_VERSION = "1.53.27"
+APP_VERSION = "1.53.28"
 
 
 TAILLE_MAX_LOG = 1_000_000  # 1 Mo
@@ -1054,9 +1054,11 @@ class MainWindow(QMainWindow):
         ligne_pied.addStretch(1)
         # Un vrai bouton « À propos » (18/11/2026, comme Pecule), petit et
         # dans le pied : le bandeau ne grandit pas.
-        a_propos = QPushButton("ℹ️ À propos")
+        # Sans émoji : la ligne (version, À propos, Quitter) tient à peine
+        # dans le bandeau, « Quitter » s'affichait « Quitt ».
+        a_propos = QPushButton("À propos")
         a_propos.setObjectName("BoutonAPropos")
-        a_propos.setStyleSheet("QPushButton { font-size: 8pt; padding: 1px 6px; }")
+        a_propos.setStyleSheet("QPushButton { font-size: 8pt; padding: 1px 4px; }")
         a_propos.setCursor(Qt.PointingHandCursor)
         a_propos.setToolTip("Version, licence, auteur et page du projet")
         a_propos.clicked.connect(lambda: self._ouvrir_a_propos())

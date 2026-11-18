@@ -29,7 +29,7 @@ COPYRIGHT_TITULAIRE = "2026 andre12230-png"
 # Fenetre « À propos de l'auteur » : pseudo public et departement seulement
 # (jamais de nom civil ni de commune dans un depot public).
 AUTEUR_PSEUDO = "andre12230-png"
-AUTEUR_LIEU = "Ardèche, France"
+AUTEUR_LIEU = "07 Ardèche, France"
 
 
 class AProposDialog(QDialog):

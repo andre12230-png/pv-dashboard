@@ -113,7 +113,7 @@ def test_fenetre_auteur_donne_pseudo_departement_et_garantie():
     QApplication.instance() or QApplication([])
     texte = a_propos.AProposAuteurDialog().texte_complet()
     assert a_propos.AUTEUR_PSEUDO in texte
-    assert "Ardèche" in texte          # le departement, pas la commune
+    assert "07 Ardèche" in texte       # numero et departement, pas la commune
     assert a_propos.COPYRIGHT_TITULAIRE in texte
     assert "aucune garantie" in texte
 

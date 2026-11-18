@@ -167,7 +167,7 @@ bouton <b>Modifier mes réglages</b> pour la changer. En bas de la page,
 <b>Apparence</b> : thème <b>Clair</b> ou <b>Sombre</b>, proposé une première fois
 au tout premier lancement. Un changement s'applique au
 prochain démarrage de l'application, quel que soit le réglage de Windows.</p>
-<p><b>À propos</b> — le bouton « ℹ️ À propos », en bas du bandeau de
+<p><b>À propos</b> — le bouton « À propos », en bas du bandeau de
 gauche, à côté du numéro de version, ouvre la fenêtre « À propos » : version, licence, et le bouton
 <b>À propos de l'auteur</b>, qui présente l'auteur du logiciel.</p>
 <p><b>Votre avis</b> — signaler un problème ou proposer une idée : ouvre un
