@@ -28,7 +28,7 @@ from erreurs import erreur_en_clair
 from gui_theme import theme_actif
 from gui_widgets import SectionTitle, confirmer
 from views._base import BaseView
-from views._helpers import phrase_import
+from views._helpers import phrase_import, resume_import
 
 # Abreviations des jours, lundi en premier (comme datetime.weekday()).
 JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
@@ -656,6 +656,10 @@ class SaisieView(BaseView):
                       f"{pluriel(nb_n, 'nouveau', 'nouveaux')}, "
                       f"{nb_r} {accorde(nb_r, 'remplacé')}, "
                       f"{nb_i} {accorde(nb_i, 'identique')}")
+            # Les kWh lus, a comparer a sa facture (audit du 11/11/2026, N19).
+            resume = resume_import(valeurs)
+            if resume:
+                detail += f"\n      ({resume})"
             if respectees:
                 r = respectees
                 detail += (f"\n      ({pluriel(r, 'journée')} "

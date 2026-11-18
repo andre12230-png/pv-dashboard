@@ -345,7 +345,9 @@ consommation, et il est signalé comme tel.</p>
 <p>L'import ne crée <b>jamais de doublon</b> : les jours nouveaux sont ajoutés,
 les dates déjà présentes sont mises à jour (seule la colonne concernée est
 remplacée — votre production n'est jamais touchée). Un récapitulatif
-s'affiche avant d'appliquer, et l'état précédent est sauvegardé.</p>
+s'affiche avant d'appliquer, et l'état précédent est sauvegardé. Pour chaque
+colonne, il donne le total lu en kWh, la moyenne par jour, la plus petite et
+la plus grande valeur : comparez-les à votre facture avant d'appliquer.</p>
 <p>Si le fichier ne dit pas clairement s'il contient de l'injection ou de la
 consommation, l'application <b>refuse de deviner</b> plutôt que de risquer de
 ranger vos chiffres dans la mauvaise colonne. Elle vérifie aussi que

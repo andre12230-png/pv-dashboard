@@ -357,7 +357,9 @@ ISO ou FR, valeurs en Wh ou kWh, jours « NA » ignorés). Fusion **sans
 doublon** : les jours nouveaux sont ajoutés, les dates déjà présentes
 voient leur valeur remplacée par celle du fichier (seule la colonne
 importée change — la production saisie à la main n'est jamais
-touchée). Un récapitulatif est affiché avant d'appliquer, et les
+touchée). Un récapitulatif est affiché avant d'appliquer (pour chaque
+colonne : total en kWh, moyenne par jour, plus petite et plus grande
+valeur, à comparer à sa facture), et les
 sauvegardes décrites plus haut conservent l'état précédent. Les valeurs
 négatives et les dates futures du fichier sont écartées, et le
 récapitulatif les cite ; une valeur négative déjà présente dans le CSV

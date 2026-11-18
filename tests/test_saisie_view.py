@@ -786,6 +786,33 @@ def test_import_vraisemblable_sans_alerte(vue, dialogue, fichier_choisi,
     assert dialogue.defauts[0] == QMessageBox.Yes
 
 
+def test_le_recapitulatif_d_import_donne_les_kwh(vue, dialogue, fichier_choisi,
+                                                 tmp_path):
+    """Audit « nouvel utilisateur » du 11/11/2026, N19 : « 3 jours lus,
+    3 nouveaux » ne donnait aucun chiffre a comparer a sa facture ; une
+    colonne mal lue (euros pris pour des kWh) passait sans se voir."""
+    p = tmp_path / "conso.csv"
+    p.write_text("Date;Consommation (kWh)\n04/05/2026;5,2\n05/05/2026;7,3\n"
+                 "06/05/2026;8,1\n", encoding="utf-8")
+    fichier_choisi["path"] = str(p)
+    dialogue.reponse = dialogue.No
+
+    vue._importer_enedis()
+
+    message = dialogue.messages[0]
+    assert ("total 20,6\xa0kWh, soit 6,9\xa0kWh par jour en moyenne "
+            "(de 5,2 à 8,1\xa0kWh)") in message
+
+
+def test_resume_d_import_d_un_seul_jour():
+    from views._helpers import resume_import
+    assert resume_import({"04/05/2026": "5,5"}) == "total 5,5\xa0kWh"
+    assert resume_import({}) == ""
+    # Les milliers se separent, comme partout ailleurs.
+    jours = {f"{j:02d}/05/2026": "100" for j in range(1, 31)}
+    assert resume_import(jours).startswith("total 3\xa0000,0\xa0kWh, soit 100,0")
+
+
 def test_enregistrer_sans_rien_toucher_ne_compte_aucune_modif(qapp, tmp_path):
     # Note du 24/09/2026 : « 1,0 » relu puis reecrit « 1 » faisait annoncer
     # « 1 modif ». Plus le cas depuis que les journees non touchees sont

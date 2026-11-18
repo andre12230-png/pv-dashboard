@@ -992,6 +992,34 @@ def phrase_en_attente(jours) -> str:
             "prochain import — rien n'est perdu.")
 
 
+def resume_import(valeurs: dict[str, str]) -> str:
+    """Les kWh d'une colonne importee, a comparer a sa facture : « total
+    20,6 kWh, soit 6,9 kWh par jour en moyenne (de 5,2 a 8,1 kWh) ».
+
+    Audit « nouvel utilisateur » du 11/11/2026 (N19) : « 3 jours lus,
+    3 nouveaux » ne donnait aucun chiffre ; des euros pris pour des kWh, ou
+    des Wh, passaient sans se voir avant « Appliquer l'import ».
+    Vide si aucune valeur ne se lit comme un nombre."""
+    nombres = []
+    for texte in valeurs.values():
+        try:
+            nombres.append(float(str(texte).replace(",", ".")))
+        except ValueError:
+            continue    # case illisible : elle ne compte pas dans le resume
+    if not nombres:
+        return ""
+    total = f"total {fmt_kwh_seul(sum(nombres))}"
+    if len(nombres) == 1:
+        return total
+
+    def un_chiffre(x: float) -> str:
+        return f"{x:,.1f}".replace(",", ESPACE).replace(".", ",")
+
+    return (f"{total}, soit {un_chiffre(sum(nombres) / len(nombres))}{ESPACE}"
+            f"kWh par jour en moyenne (de {un_chiffre(min(nombres))} à "
+            f"{un_chiffre(max(nombres))}{ESPACE}kWh)")
+
+
 def phrase_import(nouveaux: int, remplaces: int, jours: int) -> str:
     """Ce que l'import va changer, en une phrase, avant le detail chiffre.
 
