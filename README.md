@@ -355,7 +355,8 @@ une seule, l'application refuse et dit laquelle manque.
 Le format est détecté automatiquement (lignes d'en-tête ignorées, dates
 ISO ou FR, valeurs en Wh ou kWh, jours « NA » ignorés, colonne en euros
 ignorée ; un fichier à plusieurs colonnes de chiffres est refusé plutôt que
-lu de travers). Fusion **sans
+lu de travers, de même qu'un fichier de puissance en VA ou en W, comme la
+« puissance maximale » d'Enedis). Fusion **sans
 doublon** : les jours nouveaux sont ajoutés, les dates déjà présentes
 voient leur valeur remplacée par celle du fichier (seule la colonne
 importée change — la production saisie à la main n'est jamais

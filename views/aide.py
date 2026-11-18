@@ -353,7 +353,9 @@ consommation, l'application <b>refuse de deviner</b> plutôt que de risquer de
 ranger vos chiffres dans la mauvaise colonne. De même, un fichier à plusieurs
 colonnes de chiffres (heures creuses et pleines, couleurs Tempo) est refusé
 avec le nom des colonnes trouvées : gardez-en une seule, ou nommez « HC » et
-« HP » celles du détail. Une colonne en euros est ignorée. Elle vérifie aussi que
+« HP » celles du détail. Une colonne en euros est ignorée. Un fichier de
+puissance (en VA ou en W, comme la « puissance maximale » d'Enedis) est
+refusé : ce n'est pas une énergie. Elle vérifie aussi que
 l'injection ne dépasse pas la production du jour — impossible, puisqu'on
 n'injecte que le surplus — et vous prévient avant d'appliquer.</p>
 

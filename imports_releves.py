@@ -142,6 +142,34 @@ def parse_enedis_csv(path: str) -> tuple[str, dict[str, str]]:
 _MOTS_INJECTION = ("injection", "production")
 _MOTS_CONSO = ("consommation", "soutirage")
 
+# Une puissance (VA, kVA, W, kW) n'est pas une energie (Wh, kWh). Enedis
+# propose la « puissance maximale journaliere » a cote de la consommation :
+# donnee au bouton du reseau, 5 200 VA devenaient 5,2 kWh (audit du
+# 11/11/2026, N4). Signes retenus, dans l'en-tete seulement : l'unite entre
+# parentheses ou apres « en », l'unite seule dans sa case, ou « puissance
+# max ». Pas le mot « puissance » seul : un releve de consommation peut citer
+# la puissance souscrite du contrat.
+_RE_UNITE_PUISSANCE = re.compile(
+    r"\(\s*k?(va|w)\s*\)|\ben\s+k?(va|w)\b|puissance\s+max", re.IGNORECASE)
+_UNITES_PUISSANCE = {"va", "kva", "w", "kw"}
+
+_MESSAGE_PUISSANCE = (
+    "Ce fichier donne une puissance (en VA ou en W), pas une énergie (en "
+    "kWh) : c'est sans doute la « puissance maximale » journalière. "
+    "Téléchargez plutôt la consommation (ou l'injection) quotidienne, en "
+    "kWh ou en Wh, une valeur par jour.")
+
+
+def _annonce_une_puissance(entete: str) -> bool:
+    """L'en-tete du fichier annonce-t-il une puissance plutot qu'une energie ?"""
+    if _RE_UNITE_PUISSANCE.search(entete):
+        return True
+    for ligne in entete.splitlines():
+        cellules, _virgule = _decoupe_ligne(ligne)
+        if any(c.strip().lower() in _UNITES_PUISSANCE for c in cellules):
+            return True
+    return False
+
 
 def _entete_du_fichier(texte: str) -> str:
     """Les lignes qui precedent la premiere ligne de donnees 'date;valeur'.
@@ -244,6 +272,10 @@ def parse_enedis_csv_texte(texte: str, notes: list | None = None
 
     `notes` recoit ce que l'utilisateur doit savoir : unite devinee,
     lignes datees sans valeur lisible."""
+    # Une puissance d'abord : le mot « consommation » de son en-tete la
+    # ferait sinon passer pour un releve (audit du 11/11/2026, N4).
+    if _annonce_une_puissance(_entete_du_fichier(texte)):
+        raise ValueError(_MESSAGE_PUISSANCE)
     colonne = _type_de_donnees(texte)
     # « Production » sans « injection » : chez Enedis c'est l'injection, mais
     # c'est aussi le mot d'un export d'onduleur passe par le mauvais bouton,
