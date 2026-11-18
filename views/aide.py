@@ -350,7 +350,10 @@ colonne, il donne le total lu en kWh, la moyenne par jour, la plus petite et
 la plus grande valeur : comparez-les à votre facture avant d'appliquer.</p>
 <p>Si le fichier ne dit pas clairement s'il contient de l'injection ou de la
 consommation, l'application <b>refuse de deviner</b> plutôt que de risquer de
-ranger vos chiffres dans la mauvaise colonne. Elle vérifie aussi que
+ranger vos chiffres dans la mauvaise colonne. De même, un fichier à plusieurs
+colonnes de chiffres (heures creuses et pleines, couleurs Tempo) est refusé
+avec le nom des colonnes trouvées : gardez-en une seule, ou nommez « HC » et
+« HP » celles du détail. Une colonne en euros est ignorée. Elle vérifie aussi que
 l'injection ne dépasse pas la production du jour — impossible, puisqu'on
 n'injecte que le surplus — et vous prévient avant d'appliquer.</p>
 

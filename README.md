@@ -353,7 +353,9 @@ et `Consommation HP (kWh)` — ou simplement `HC` et `HP`, ou encore
 une seule, l'application refuse et dit laquelle manque.
 
 Le format est détecté automatiquement (lignes d'en-tête ignorées, dates
-ISO ou FR, valeurs en Wh ou kWh, jours « NA » ignorés). Fusion **sans
+ISO ou FR, valeurs en Wh ou kWh, jours « NA » ignorés, colonne en euros
+ignorée ; un fichier à plusieurs colonnes de chiffres est refusé plutôt que
+lu de travers). Fusion **sans
 doublon** : les jours nouveaux sont ajoutés, les dates déjà présentes
 voient leur valeur remplacée par celle du fichier (seule la colonne
 importée change — la production saisie à la main n'est jamais

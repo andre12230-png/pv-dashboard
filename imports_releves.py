@@ -199,6 +199,45 @@ def _type_de_donnees(texte: str) -> str:
     )
 
 
+# Une cellule qui ne porte qu'une heure : « 00:30 », « 23:30:00 ».
+_RE_HEURE_SEULE = re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")
+
+# Une colonne en euros n'est jamais une energie : « Coût (€) », « Montant
+# TTC », « Prix ». Le mot « eur » seul, pour ne pas attraper « heures ».
+_RE_COLONNE_EUROS = re.compile(
+    r"€|\beur(os?)?\b|co[uû]t|prix|montant|tarif|\bttc\b", re.IGNORECASE)
+
+
+def _colonne_des_kwh(donnees: list[tuple[str, list[str], bool]],
+                     noms: list[str]) -> int | None:
+    """La colonne a lire dans un releve « date + valeur », ou None si aucune
+    ne porte de chiffre.
+
+    Seule la premiere colonne contenant un nombre etait lue : des euros
+    passaient pour des kWh, les heures pleines ou les couleurs Tempo d'a
+    cote etaient perdues, sans un mot (audit du 11/11/2026, N3). Les
+    colonnes en euros sont ecartees par leur nom ; s'il reste plusieurs
+    colonnes de chiffres, on refuse de deviner laquelle est la bonne."""
+    chiffrees: set[int] = set()
+    for _jour, cellules, virgule in donnees:
+        for i, cellule in enumerate(cellules[1:], start=1):
+            if _nombre_cellule(cellule, virgule) is not None:
+                chiffrees.add(i)
+    candidates = sorted(i for i in chiffrees
+                        if not (i < len(noms) and _RE_COLONNE_EUROS.search(noms[i])))
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else None
+    trouvees = [f"« {noms[i]} »" if i < len(noms) and noms[i]
+                else f"colonne {i + 1}" for i in candidates]
+    raise ValueError(
+        f"Ce fichier a plusieurs colonnes de chiffres ({', '.join(trouvees)}) : "
+        "l'application ne sait pas laquelle lire, et refuse de deviner plutôt "
+        "que de ranger un faux chiffre. Gardez une seule colonne, la "
+        "consommation (ou l'injection) du jour en kWh. Pour le détail heures "
+        "creuses / heures pleines, nommez les deux colonnes « HC » et « HP » "
+        "(en kWh).")
+
+
 def parse_enedis_csv_texte(texte: str, notes: list | None = None
                            ) -> tuple[str, dict[str, str]]:
     """Comme parse_enedis_csv, mais a partir du contenu deja lu.
@@ -224,9 +263,11 @@ def parse_enedis_csv_texte(texte: str, notes: list | None = None
     # du 03-11-2026, D3).
     unite_kwh = _unite_annoncee(_entete_du_fichier(texte).lower())
 
-    brutes: list[tuple[str, float]] = []
-    dates_brutes: list[str] = []      # la cellule de date telle quelle
-    ecartees: list[str] = []
+    # Premier passage : les lignes de donnees, et la ligne d'en-tete qui les
+    # precede (les noms de colonnes).
+    donnees: list[tuple[str, list[str], bool]] = []
+    noms_colonnes: list[str] = []
+    precedente: list[str] = []
     for ligne in texte.splitlines():
         # Point-virgule, tabulation ou virgule, comme le promet la Notice.
         cellules, virgule = _decoupe_ligne(ligne)
@@ -236,12 +277,21 @@ def parse_enedis_csv_texte(texte: str, notes: list | None = None
         # avant l'audit du 08/10/2026, alors que l'ISO avec heure passait).
         jour = _parse_jour_any(cellules[0])
         if jour is None:
-            continue  # ligne de metadonnees / entete
-        valeur = next(
-            (v for v in (_nombre_cellule(c, virgule) for c in cellules[1:])
-             if v is not None),
-            None,
-        )
+            precedente = cellules  # ligne de metadonnees / entete
+            continue
+        if not donnees:
+            noms_colonnes = precedente
+        donnees.append((jour, cellules, virgule))
+
+    colonne_lue = _colonne_des_kwh(donnees, noms_colonnes)
+
+    brutes: list[tuple[str, float]] = []
+    dates_brutes: list[str] = []      # la cellule de date telle quelle
+    ecartees: list[str] = []
+    for jour, cellules, virgule in donnees:
+        valeur = (_nombre_cellule(cellules[colonne_lue], virgule)
+                  if colonne_lue is not None and colonne_lue < len(cellules)
+                  else None)
         if valeur is None:
             # Une ligne 'date debut;date fin' des metadonnees n'est pas une
             # journee : on ne la compte pas parmi les lignes ecartees.
@@ -249,7 +299,10 @@ def parse_enedis_csv_texte(texte: str, notes: list | None = None
                 ecartees.append(jour)
             continue
         brutes.append((jour, valeur))
-        dates_brutes.append(cellules[0])
+        # La date et son heure, meme quand l'heure a sa propre colonne
+        # (« 01/10/2026;00:30;0,3 » : audit du 11/11/2026, N3).
+        heure = cellules[1] if _RE_HEURE_SEULE.match(cellules[1]) else ""
+        dates_brutes.append(f"{cellules[0]} {heure}".strip())
 
     if not brutes:
         raise ValueError(
