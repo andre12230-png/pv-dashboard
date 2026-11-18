@@ -1,0 +1,104 @@
+"""« À propos de Gestion Photovoltaïque » : version, licence, auteur, depot.
+
+Meme fenetre que dans Pecule. Ouverte par un clic sur le numero de version,
+en bas du bandeau de gauche (lien discret : le bandeau ne grandit pas). Rien
+n'est envoye nulle part : le lien du depot ne s'ouvre dans le navigateur que
+si l'utilisateur clique dessus.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtWidgets import (
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+)
+
+from gui_theme import theme_actif
+
+DEPOT_URL = "https://github.com/andre12230-png/pv-dashboard"
+# Le titulaire du copyright est le meme que dans le fichier LICENSE (un test
+# les compare) : le pseudo public de l'auteur, jamais son nom civil.
+COPYRIGHT_TITULAIRE = "2026 andre12230-png"
+
+
+class AProposDialog(QDialog):
+    """Petite fenetre d'information, sur le modele de « Mise à jour »."""
+
+    def __init__(self, version: str, parent=None, icone: Path | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("À propos de Gestion Photovoltaïque")
+        self.setMinimumWidth(420)
+        v = QVBoxLayout(self)
+        v.setSpacing(10)
+
+        # Logo : l'icone de l'application, si le fichier est la.
+        if icone is not None and Path(icone).exists():
+            logo = QLabel()
+            logo.setPixmap(QIcon(str(icone)).pixmap(64, 64))
+            logo.setAlignment(Qt.AlignCenter)
+            v.addWidget(logo)
+
+        titre = QLabel("<b style='font-size:16pt'>Gestion Photovoltaïque</b>")
+        titre.setTextFormat(Qt.RichText)
+        titre.setAlignment(Qt.AlignCenter)
+        v.addWidget(titre)
+
+        self.version = QLabel(f"Version {version}")
+        self.version.setAlignment(Qt.AlignCenter)
+        self.version.setStyleSheet(f"color:{theme_actif()['text_muted']}")
+        v.addWidget(self.version)
+
+        self.description = QLabel(
+            "Gestion Photovoltaïque suit votre production, votre "
+            "autoconsommation et votre revente, sur votre ordinateur.<br>"
+            "Il est écrit en Python et bâti avec PySide6 (Qt).<br>"
+            "Il ne se connecte à aucun serveur : vos données restent chez "
+            "vous.")
+        self.description.setTextFormat(Qt.RichText)
+        self.description.setWordWrap(True)
+        self.description.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.description)
+
+        self.copyright = QLabel(f"<b>Copyright © {COPYRIGHT_TITULAIRE}</b>")
+        self.copyright.setTextFormat(Qt.RichText)
+        self.copyright.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.copyright)
+
+        self.garantie = QLabel(
+            "Ce logiciel est fourni sans aucune garantie, dans la mesure "
+            "permise par la loi.")
+        self.garantie.setWordWrap(True)
+        self.garantie.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.garantie)
+
+        self.licence = QLabel(
+            f"Logiciel libre, sous licence MIT.<br>"
+            f"<a href='{DEPOT_URL}'>{DEPOT_URL}</a>")
+        self.licence.setTextFormat(Qt.RichText)
+        self.licence.setAlignment(Qt.AlignCenter)
+        # Le lien s'ouvre dans le navigateur, a la demande seulement.
+        self.licence.setOpenExternalLinks(False)
+        self.licence.linkActivated.connect(
+            lambda adresse: QDesktopServices.openUrl(QUrl(adresse)))
+        v.addWidget(self.licence)
+
+        boutons = QHBoxLayout()
+        boutons.addStretch()
+        fermer = QPushButton("Fermer")
+        fermer.setDefault(True)
+        fermer.clicked.connect(self.accept)
+        boutons.addWidget(fermer)
+        boutons.addStretch()
+        v.addLayout(boutons)
+
+    def texte_complet(self) -> str:
+        """Tout le texte affiche (sert aux tests)."""
+        return "\n".join(
+            e.text() for e in (self.version, self.description,
+                               self.copyright, self.garantie, self.licence))

@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import a_propos
 import avis
 import calculations as calc
 import data_loaders as dl
@@ -153,7 +154,7 @@ APP_NAME = "Gestion Photovoltaique"
 # APP_NAME garde sa forme d'origine : c'est le nom de l'application pour Qt,
 # qu'il vaut mieux ne pas changer d'une version a l'autre (29/09/2026).
 NOM_AFFICHE = "Gestion Photovoltaïque"
-APP_VERSION = "1.53.24"
+APP_VERSION = "1.53.25"
 
 
 TAILLE_MAX_LOG = 1_000_000  # 1 Mo
@@ -1048,6 +1049,11 @@ class MainWindow(QMainWindow):
         ligne_pied.setSpacing(4)
         version = QLabel(f"v{APP_VERSION}")
         version.setObjectName("BrandVersion")
+        # Lien discret vers « À propos » (18/11/2026, comme Pecule) : le
+        # texte ne change pas, donc le bandeau ne grandit pas.
+        version.setCursor(Qt.PointingHandCursor)
+        version.setToolTip("À propos de Gestion Photovoltaïque")
+        version.mousePressEvent = lambda _e: self._ouvrir_a_propos()
         ligne_pied.addWidget(version)
         ligne_pied.addStretch(1)
         quitter = QPushButton("🚪 Quitter")
@@ -1149,6 +1155,10 @@ class MainWindow(QMainWindow):
     def _ouvrir_avis(self) -> None:
         """Ouvre la fenetre « Votre avis » (questionnaire en ligne)."""
         avis.AvisDialog(APP_VERSION, self).exec()
+
+    def _ouvrir_a_propos(self) -> None:
+        """Ouvre la fenetre « À propos » (version, licence, depot)."""
+        a_propos.AProposDialog(APP_VERSION, self, ICON_PATH).exec()
 
     def _ouvrir_mise_a_jour(self) -> None:
         """Ouvre la fenetre « Mise à jour » (liens vers la derniere version)."""
