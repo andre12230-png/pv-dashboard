@@ -243,7 +243,9 @@ importées, par exemple) est encadrée de même.<br>
 (année en cours) : la case la réécrit aussitôt en entier, vérifiez-la d'un
 coup d'œil. Une date bien plus ancienne que votre premier relevé fait poser
 une question avant l'enregistrement : c'est presque toujours une année mal
-tapée.</p>
+tapée. De même si une journée tapée se contredit : une injection plus grande
+que la production (on n'injecte que le surplus), ou des heures creuses et
+pleines qui ne font pas le total acheté. Corrigez, ou enregistrez quand même.</p>
 <p>Une journée qui n'a encore que sa production (Enedis publie l'achat au
 réseau et l'injection un jour plus tard), comme la journée en cours, est
 <b>mise en attente</b> : elle n'entre dans aucun calcul tant que ses relevés
@@ -359,7 +361,10 @@ colonnes de chiffres (heures creuses et pleines, couleurs Tempo) est refusé
 avec le nom des colonnes trouvées : gardez-en une seule, ou nommez « HC » et
 « HP » celles du détail. Une colonne en euros est ignorée. Un fichier de
 puissance (en VA ou en W, comme la « puissance maximale » d'Enedis) est
-refusé : ce n'est pas une énergie. Elle vérifie aussi que
+refusé : ce n'est pas une énergie. Pour les deux imports, une date d'avant 2000
+fait refuser le fichier, et une date à plus d'un an de tous vos autres relevés
+(2006 pour 2026) déclenche une alerte en tête du récapitulatif : une année mal
+tapée ajouterait des années de jours vides. Elle vérifie aussi que
 l'injection ne dépasse pas la production du jour — impossible, puisqu'on
 n'injecte que le surplus — et vous prévient avant d'appliquer.</p>
 

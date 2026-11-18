@@ -108,6 +108,10 @@ def test_valeur_hors_plafond_refusee_avec_le_bon_plafond_par_colonne(vue):
 def test_conso_hivernale_elevee_reste_acceptee(vue):
     # 80 kWh soutires : impossible en production, banal en consommation.
     _cellule(vue, 1, "Conso_réseau_Jour", "80")
+    # Heures creuses + pleines accordees au total : sinon la question des
+    # valeurs incoherentes (N12) s'ouvrirait, ce n'est pas l'objet ici.
+    _cellule(vue, 1, "Conso_HC", "30")
+    _cellule(vue, 1, "Conso_HP", "50")
     vue._enregistrer()
     assert dl.read_releves_raw(vue.data.releves_path)[2]["Conso_réseau_Jour"] == "80"
 

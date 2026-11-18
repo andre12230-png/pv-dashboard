@@ -648,6 +648,11 @@ class SaisieView(BaseView):
                 getattr(self.data, "puissance_kwc", None))
             if alerte:
                 alertes.append(alerte)
+            # Une annee mal tapee (2006 pour 2026) : une date a plus d'un an
+            # de tous les autres releves (audit du 11/11/2026, N11).
+            alerte = dl.controle_dates_isolees(lignes, valeurs)
+            if alerte and alerte not in alertes:
+                alertes.append(alerte)
             lignes, nb_n, nb_r, nb_i = dl.merge_import(lignes, colonne, valeurs)
             libelle = self.LIBELLES_IMPORT.get(colonne, colonne)
             nb_lus = len(valeurs)
@@ -865,6 +870,69 @@ class SaisieView(BaseView):
             "Si l'année est mal tapée, cliquez sur Annuler et corrigez-la.",
             "Enregistrer cette date", avertissement=True)
 
+    # Ecart toléré entre heures creuses + heures pleines et le total : les
+    # arrondis des factures et des exports (3,96 + 6 pour 10).
+    ECART_HC_HP_TOLERE_KWH = 0.1
+
+    def _confirmer_valeurs_incoherentes(
+            self, lignes: list[tuple[dict, dict]]) -> bool:
+        """Demande avant d'enregistrer une journee qui se contredit.
+
+        Injection superieure a la production : impossible, on n'injecte que
+        le surplus ; enregistree, l'autoconsommation tombait a 0 et tout
+        etait compte vendu. Heures creuses + heures pleines differentes du
+        total : l'un des trois est faux. L'import prevenait deja pour
+        l'injection, la saisie a la main non (audit du 11-11-2026, N12).
+        Une question, pas un refus : la journee reste enregistrable.
+
+        `lignes` : (ligne du tableau, meme journee dans le fichier, ou {}
+        si elle est neuve). Un controle ne porte que si l'une des valeurs
+        qu'il compare a ete tapee ou modifiee : changer la production d'un
+        jour ne fait pas questionner ses heures creuses, venues d'un import.
+        Rend True s'il n'y a rien a demander ou si l'on confirme."""
+        def nombre(texte: str) -> float | None:
+            try:
+                return float(texte.replace(",", ".")) if texte else None
+            except ValueError:
+                return None
+
+        def touche(row: dict, avant: dict, *cols: str) -> bool:
+            return any(row.get(c, "") != (avant.get(c) or "").strip()
+                       for c in cols)
+
+        problemes: list[str] = []
+        for row, avant in lignes:
+            prod, inj = nombre(row.get("Prod_Jour", "")), nombre(
+                row.get("Inj_Jour", ""))
+            if (prod is not None and inj is not None and inj > prod
+                    and touche(row, avant, "Prod_Jour", "Inj_Jour")):
+                problemes.append(
+                    f"  - {row['Date']} : injection {row['Inj_Jour']} kWh, "
+                    f"plus que la production ({row['Prod_Jour']} kWh)")
+            total = nombre(row.get("Conso_réseau_Jour", ""))
+            hc, hp = nombre(row.get("Conso_HC", "")), nombre(
+                row.get("Conso_HP", ""))
+            if (None not in (total, hc, hp)
+                    and abs(hc + hp - total) > self.ECART_HC_HP_TOLERE_KWH
+                    and touche(row, avant, "Conso_réseau_Jour", "Conso_HC",
+                               "Conso_HP")):
+                problemes.append(
+                    f"  - {row['Date']} : heures creuses {row['Conso_HC']} + "
+                    f"heures pleines {row['Conso_HP']}, mais "
+                    f"{row['Conso_réseau_Jour']} kWh achetés au total")
+        if not problemes:
+            return True
+        return confirmer(
+            self, "Valeurs à vérifier",
+            "Ces valeurs se contredisent :\n\n" + "\n".join(problemes[:5])
+            + "\n\nL'injection ne peut pas dépasser la production (on "
+            "n'injecte que le surplus), et heures creuses + heures pleines "
+            "font le total acheté. Enregistrées telles quelles, elles "
+            "fausseraient l'autoconsommation et les montants.\n\n"
+            "Si c'est une faute de frappe, cliquez sur Annuler et "
+            "corrigez-la.",
+            "Enregistrer quand même", avertissement=True)
+
     def _enregistrer(self) -> bool:
         """Ecrit le tableau dans le fichier. Rend True si c'est fait."""
         assert self.table is not None
@@ -1002,6 +1070,18 @@ class SaisieView(BaseView):
                 list(lignes_avant)):
             self._set_status(
                 "Enregistrement annulé : corrigez l'année, puis "
+                "enregistrez.", ok=False)
+            return False
+
+        # Une journee tapee ou modifiee dont les valeurs se contredisent
+        # (audit du 11-11-2026, N12) : on demande. Les journees non touchees
+        # restent telles quelles, sans controle.
+        if not self._confirmer_valeurs_incoherentes(
+                [(row, lignes_avant.get(d) or {})
+                 for d, row in lignes_table.items()
+                 if row != lignes_avant.get(d)]):
+            self._set_status(
+                "Enregistrement annulé : corrigez les valeurs, puis "
                 "enregistrez.", ok=False)
             return False
 

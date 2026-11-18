@@ -892,6 +892,58 @@ def controle_vraisemblance(colonne: str, valeurs: dict[str, str],
     )
 
 
+def _jour_fr(texte: str) -> _date | None:
+    """'DD/MM/YYYY' -> date, ou None si illisible."""
+    try:
+        j, m, a = (int(x) for x in str(texte).split("/"))
+        return _date(a, m, j)
+    except (TypeError, ValueError):
+        return None
+
+
+def controle_dates_isolees(rows: list[dict[str, str]],
+                           valeurs: dict[str, str]) -> str | None:
+    """
+    Une date importee tombe-t-elle a plus d'un an de tous les autres
+    releves (ceux du fichier et ceux deja enregistres) ?
+
+    C'est la trace d'une annee mal tapee (2006 pour 2026) : une seule ligne
+    ajoutait vingt ans de jours vides, et faussait toutes les moyennes par
+    jour (audit du 11/11/2026, N11). La Saisie pose deja la question pour une
+    date tapee a la main ; ici, une alerte en tete du recapitulatif, avec
+    « Annuler » par defaut. Un historique de plusieurs annees passe : ses
+    dates se suivent.
+
+    Retourne un message d'avertissement, ou None.
+    """
+    toutes = sorted({d for d in (_jour_fr(r.get("Date", "")) for r in rows)
+                     if d is not None}
+                    | {d for d in map(_jour_fr, valeurs) if d is not None})
+    if len(toutes) < 2:
+        return None
+    isolees: list[str] = []
+    for i, d in enumerate(toutes):
+        ecarts = []
+        if i > 0:
+            ecarts.append((d - toutes[i - 1]).days)
+        if i + 1 < len(toutes):
+            ecarts.append((toutes[i + 1] - d).days)
+        texte = f"{d.day:02d}/{d.month:02d}/{d.year:04d}"
+        if min(ecarts) > 365 and texte in valeurs:
+            isolees.append(texte)
+    if not isolees:
+        return None
+    exemples = "\n".join(f"  - {d}" for d in isolees[:3])
+    n = len(isolees)
+    return (
+        f"Attention : {pluriel(n, 'date')} du fichier {accorde(n, 'tombe', 'tombent')} "
+        f"à plus d'un an de tous vos autres relevés.\n\n{exemples}\n\n"
+        "Une année mal tapée dans le fichier (2006 au lieu de 2026) donne ce "
+        "genre de date : elle ajouterait des années de jours vides et "
+        "fausserait les moyennes. Vérifiez le fichier avant d'appliquer."
+    )
+
+
 class ReductionRefusee(ValueError):
     """L'ecriture demandee ferait disparaitre des donnees presentes sur le disque.
 

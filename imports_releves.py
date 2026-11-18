@@ -989,6 +989,25 @@ def parse_rapport_onduleur_xlsx(path: str, notes: list | None = None
     return None
 
 
+def _refuser_annees_d_avant_2000(resultat: dict[str, dict[str, str]]
+                                ) -> dict[str, dict[str, str]]:
+    """Refuse un fichier dont une date tombe avant l'an 2000.
+
+    Une annee mal tapee (1926 pour 2026) ajoutait un siecle de jours vides :
+    « 36 531 jours » dans la barre du bas, moyennes par jour faussees (audit
+    du 11/11/2026, N11). La Saisie refuse deja une telle annee ; les imports
+    l'acceptaient. Rend le resultat tel quel s'il n'y a rien a redire."""
+    for valeurs in resultat.values():
+        for jour in valeurs:
+            if int(jour[-4:]) < 2000:
+                raise ValueError(
+                    f"Ce fichier contient une date d'avant 2000 (le {jour}) : "
+                    "sans doute une année mal tapée. L'importer ajouterait "
+                    "des dizaines d'années de jours sans relevé.\n\n"
+                    "Corrigez cette date dans le fichier, puis réessayez.")
+    return resultat
+
+
 def parse_enedis_fichier(path: str, notes: list | None = None
                          ) -> dict[str, dict[str, str]]:
     """
@@ -1003,6 +1022,12 @@ def parse_enedis_fichier(path: str, notes: list | None = None
 
     Retourne {colonne_cible: {date 'DD/MM/YYYY': valeur kWh en chaine FR}}.
     """
+    return _refuser_annees_d_avant_2000(_lire_enedis_fichier(path, notes))
+
+
+def _lire_enedis_fichier(path: str, notes: list | None
+                         ) -> dict[str, dict[str, str]]:
+    """Le travail de parse_enedis_fichier, avant le controle des annees."""
     if path.lower().endswith((".xlsx", ".xlsm")):
         index = parse_enedis_index_xlsx(path, notes)
         if index is not None:
@@ -1230,6 +1255,12 @@ def parse_enphase_fichier(path: str, notes: list | None = None
     le rapport d'onduleur y ajoute l'injection et la consommation reseau,
     qu'il est seul a connaitre avant la mise en service du compteur.
     """
+    return _refuser_annees_d_avant_2000(_lire_production(path, notes))
+
+
+def _lire_production(path: str, notes: list | None
+                     ) -> dict[str, dict[str, str]]:
+    """Le travail de parse_enphase_fichier, avant le controle des annees."""
     if path.lower().endswith((".xlsx", ".xlsm")):
         rapport = parse_rapport_onduleur_xlsx(path, notes)
         if rapport is None:

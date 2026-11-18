@@ -390,7 +390,14 @@ colonne ou avec la mauvaise unité :
 - les **valeurs invraisemblables** (au-delà des plafonds de la saisie à la
   main : 10 kWh par kWc, 150 kWh de consommation), signe typique de Wh lus
   comme des kWh, sont signalées en tête du récapitulatif, avec « Annuler »
-  par défaut. L'import reste possible si les valeurs sont justes.
+  par défaut. L'import reste possible si les valeurs sont justes ;
+- une **date d'avant 2000** fait refuser le fichier, et une **date isolée**,
+  à plus d'un an de tous les autres relevés (année mal tapée), est
+  signalée de la même façon.
+
+À la saisie à la main, une journée qui se contredit (injection plus
+grande que la production, heures creuses + pleines différentes du total)
+fait poser une question avant l'enregistrement.
 
 ### Importer la production
 
