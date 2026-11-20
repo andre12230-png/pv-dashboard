@@ -154,7 +154,7 @@ def test_abonnement_ecrit_euros_par_mois_sans_espaces():
     assert not [t for t in _textes("views/settings.py") if " / mois" in t]
 
 
-# --- D1 : titres des boîtes d'import (choix d'André du 04-11-2026) --------
+# --- D1 : titres des boîtes d'import (choix de l'auteur du 04-11-2026) --------
 
 @pytest.mark.parametrize("titre", ["Import du relevé réseau",
                                    "Import de la production"])

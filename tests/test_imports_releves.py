@@ -2,8 +2,6 @@ import pytest
 
 import imports_releves
 
-
-
 # ---------------------------------------------------------------------------
 # N7 (audit nouvel utilisateur du 11-11-2026) : « 01/10/2026,12,571 » -- la
 # virgule sert de séparateur ET de décimale -- donnait 12 kWh sans un mot.
