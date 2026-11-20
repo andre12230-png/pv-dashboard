@@ -31,6 +31,9 @@ barre <b>D'où vient votre électricité</b> du Tableau de bord, colonne
 <p>Seules les recharges <b>faites à la maison</b> sont comptées : celles des
 bornes extérieures ne passent pas par votre compteur. Une charge de nuit,
 à cheval sur deux journées, est répartie entre les deux au prorata du temps.</p>
+<p>Si une recharge tombe sur des jours dont les relevés du réseau ne sont pas
+encore arrivés (Enedis publie avec un jour de retard), le Tableau de bord le
+dit sous cette ligne : ces kWh s'ajouteront à l'import suivant.</p>
 
 """
 
@@ -253,7 +256,8 @@ coup d'œil. Une date bien plus ancienne que votre premier relevé fait poser
 une question avant l'enregistrement : c'est presque toujours une année mal
 tapée. De même si une journée tapée se contredit : une injection plus grande
 que la production (on n'injecte que le surplus), ou des heures creuses et
-pleines qui ne font pas le total acheté. Corrigez, ou enregistrez quand même.</p>
+pleines qui ne font pas le total acheté, ou une seule des deux cases heures
+creuses / heures pleines remplie. Corrigez, ou enregistrez quand même.</p>
 <p>Une journée qui n'a encore que sa production (Enedis publie l'achat au
 réseau et l'injection un jour plus tard), comme la journée en cours, est
 <b>mise en attente</b> : elle n'entre dans aucun calcul tant que ses relevés
