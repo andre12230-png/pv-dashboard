@@ -604,7 +604,9 @@ def build_dataset(cfg: dict) -> AppData:
     # recharges-ve, lu seulement). Colonne absente si la source n'est pas
     # configuree ou introuvable : les vues s'adaptent.
     ve = _charger_recharges_ve(cfg)
+    recharges_ve_jours = None
     if ve is not None and not ve.empty:
+        recharges_ve_jours = ve["recharge_ve_kwh"].copy()
         for col in ("recharge_ve_kwh", "recharge_ve_eur"):
             df[col] = ve[col].reindex(df.index, fill_value=0.0)
 
@@ -693,6 +695,7 @@ def build_dataset(cfg: dict) -> AppData:
                    start_oa=start_oa, releves_path=str(releves_path),
                    edf_ref=edf_ref, df_brut=df_brut, lasm=lasm,
                    dernieres_saisies=dl.dernieres_saisies(str(releves_path)),
+                   recharges_ve_jours=recharges_ve_jours,
                    dates_illisibles=dl.dates_illisibles(str(releves_path)),
                    valeurs_illisibles=dl.valeurs_illisibles(str(releves_path)),
                    valeurs_negatives=dl.valeurs_negatives(str(releves_path)),

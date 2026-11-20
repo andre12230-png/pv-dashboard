@@ -587,3 +587,70 @@ def test_les_mois_incomplets_sont_hachures_et_jamais_records():
     hachures = [p.get_hatch() for p in ax.patches]
     assert hachures[0] and hachures[-1]          # avril 2024, octobre 2025
     assert not hachures[1]
+
+
+# -----------------------------------------------------------------------------
+# La part d'une recharge tombee sur un jour pas encore releve (decision du
+# 03/11/2026 : sans elle, le mois en cours ne concorde pas avec Recharges VE)
+# -----------------------------------------------------------------------------
+
+
+def _donnees_ve(dernier_releve):
+    """Recharge de nuit du 02/11 (22:56) au 03/11 : coupee a minuit."""
+    from datetime import date
+    from types import SimpleNamespace
+    jours = pd.Series({pd.Timestamp("2026-10-31"): 6.0,
+                       pd.Timestamp("2026-11-02"): 4.54,
+                       pd.Timestamp("2026-11-03"): 18.89})
+    saisies = ({"Conso_réseau_Jour": dernier_releve} if dernier_releve else {})
+    return SimpleNamespace(recharges_ve_jours=jours, dernieres_saisies=saisies,
+                           start_oa=date(2022, 6, 28))
+
+
+def test_la_recharge_apres_le_dernier_releve_est_comptee_a_part():
+    from datetime import date
+
+    from views._helpers import recharge_ve_non_relevee
+    donnees = _donnees_ve(date(2026, 11, 2))
+    # Le mois de novembre : seul le 03/11 est apres le dernier releve.
+    assert recharge_ve_non_relevee(donnees, "month-2026-11") == \
+        (pytest.approx(18.89), date(2026, 11, 2))
+    # Octobre est entierement releve : rien a dire.
+    assert recharge_ve_non_relevee(donnees, "month-2026-10")[0] == 0.0
+    # Toute la periode : meme part.
+    assert recharge_ve_non_relevee(donnees, "all")[0] == pytest.approx(18.89)
+
+
+@pytest.mark.parametrize("donnees_ou_none", ["sans_ve", "sans_releve"])
+def test_pas_de_part_non_relevee_sans_recharges_ou_sans_releve(donnees_ou_none):
+    from datetime import date
+    from types import SimpleNamespace
+
+    from views._helpers import recharge_ve_non_relevee
+    if donnees_ou_none == "sans_ve":
+        donnees = SimpleNamespace(dernieres_saisies={"Conso_réseau_Jour":
+                                                     date(2026, 11, 2)},
+                                  start_oa=None)
+    else:
+        donnees = _donnees_ve(None)
+    assert recharge_ve_non_relevee(donnees, "all") == (0.0, None) or \
+        recharge_ve_non_relevee(donnees, "all")[0] == 0.0
+
+
+def test_la_phrase_sous_la_ligne_vehicule_dit_la_part_non_relevee(qapp):
+    from datetime import date
+    vue = _vue(_serie("2026-11-01", "2026-11-02", 20.0))
+    carte = vue._carte_repartition(
+        10.0, 5.0, 30.0, 40.0, 66.7, 33.3, 25.0, 4.5, 0.7,
+        ve_non_relevee=18.89, dernier_releve=date(2026, 11, 2))
+    textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
+    assert ("🚗 18,9\xa0kWh de recharge tombent sur des jours pas encore "
+            "relevés (après le 02/11/2026)") in textes
+
+
+def test_pas_de_phrase_quand_tout_est_releve(qapp):
+    vue = _vue(_serie("2026-11-01", "2026-11-02", 20.0))
+    carte = vue._carte_repartition(10.0, 5.0, 30.0, 40.0, 66.7, 33.3, 25.0,
+                                   4.5, 0.7)
+    textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
+    assert "pas encore relevés" not in textes

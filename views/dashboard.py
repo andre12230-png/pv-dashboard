@@ -37,6 +37,7 @@ from views._helpers import (
     chiffres_sur_barres,
     filter_period,
     fin_du_contrat,
+    fmt_date_fr,
     fmt_eur,
     fmt_kwh,
     fmt_pct,
@@ -48,6 +49,7 @@ from views._helpers import (
     notes_donnees,
     periode_precedente,
     phrase_apres_contrat,
+    recharge_ve_non_relevee,
 )
 from views.comparaison import couper_aux_memes_dates
 
@@ -156,8 +158,11 @@ class DashboardView(BaseView):
         ve = df["recharge_ve_kwh"].sum() if "recharge_ve_kwh" in df.columns else 0.0
         ve_eur = (df["recharge_ve_eur"].sum()
                   if "recharge_ve_eur" in df.columns else 0.0)
+        ve_non_relevee, dernier_releve = recharge_ve_non_relevee(
+            self.data, period)
         self.layout_inner.addWidget(self._carte_repartition(
-            auto, inj, sout, conso, ratio_ac, ratio_inj, ratio_ap, ve, ve_eur))
+            auto, inj, sout, conso, ratio_ac, ratio_inj, ratio_ap, ve, ve_eur,
+            ve_non_relevee=ve_non_relevee, dernier_releve=dernier_releve))
 
         self.layout_inner.addWidget(SectionTitle("Bilan financier de la période"))
         # Une icone par montant, comme les emojis du bandeau de gauche.
@@ -397,7 +402,9 @@ class DashboardView(BaseView):
         return badge
 
     def _carte_repartition(self, auto, inj, sout, conso, ratio_ac, ratio_inj,
-                           ratio_ap, ve, ve_eur: float = 0.0) -> QFrame:
+                           ratio_ap, ve, ve_eur: float = 0.0,
+                           ve_non_relevee: float = 0.0,
+                           dernier_releve=None) -> QFrame:
         """Deux barres : ou va la production, d'ou vient la consommation.
 
         Avec des recharges de vehicule (application Recharges VE), la part du
@@ -484,6 +491,16 @@ class DashboardView(BaseView):
                 f"color: {self.theme['text_primary']}; font-size: 13px; "
                 "font-weight: 600; background: transparent; padding-top: 4px;")
             v.addWidget(vehicule)
+        # Une recharge de nuit coupee a minuit : sa part sur un jour pas
+        # encore releve n'est pas dans les chiffres ci-dessus, et le mois
+        # en cours parait ne pas concorder avec Recharges VE. Dite meme quand
+        # la voiture n'a encore rien consomme dans la periode releveee.
+        if ve_non_relevee > 0.05 and dernier_releve is not None:
+            v.addWidget(legende(
+                f"🚗 {fmt_kwh(ve_non_relevee)} de recharge tombent sur des "
+                f"jours pas encore relevés (après le "
+                f"{fmt_date_fr(dernier_releve)}) : ils s'ajouteront à "
+                "l'import d'Enedis."))
         return card
 
     def _carte_releves_reseau_manquants(self, jours) -> QFrame:

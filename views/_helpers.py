@@ -729,6 +729,31 @@ def filter_period(df: pd.DataFrame, period: str, start_oa) -> pd.DataFrame:
     return df
 
 
+def recharge_ve_non_relevee(data, period: str) -> tuple[float, _date | None]:
+    """Part des recharges du vehicule tombee APRES le dernier jour releve.
+
+    Recharges VE compte une recharge de nuit jour par jour (coupee a minuit),
+    mais les releves d'Enedis s'arretent a un jour donne : la part des jours
+    suivants n'entre pas dans le tableau de bord, qui parait alors ne pas
+    concorder avec Recharges VE (diagnostic du 03/11/2026). Rend (kWh de la
+    periode concernes, dernier jour releve) ; (0.0, None) quand il n'y a rien a
+    dire : pas de recharges, pas de releve, ou tout est deja releve.
+    """
+    jours = getattr(data, "recharges_ve_jours", None)
+    dernier = (getattr(data, "dernieres_saisies", None) or {}).get(
+        "Conso_réseau_Jour")
+    if jours is None or len(jours) == 0 or dernier is None:
+        return 0.0, None
+    apres = jours[jours.index > pd.Timestamp(dernier)]
+    if apres.empty:
+        return 0.0, None
+    # filter_period travaille sur des tables : on lui en prete une, d'une colonne.
+    table = filter_period(pd.DataFrame({"kwh": apres}), period,
+                          getattr(data, "start_oa", None))
+    kwh = float(table["kwh"].sum()) if not table.empty else 0.0
+    return (kwh, dernier) if kwh > 0 else (0.0, None)
+
+
 # -----------------------------------------------------------------------------
 # Comparaison avec la periode precedente
 # -----------------------------------------------------------------------------

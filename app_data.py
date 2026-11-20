@@ -37,6 +37,10 @@ class AppData:
     # Date du dernier jour renseigne, par colonne du CSV : dit ce qui est a
     # jour et ce qui reste a importer (les sources n'avancent pas ensemble).
     dernieres_saisies: dict = field(default_factory=dict)
+    # Recharges du vehicule (kWh par jour, toute la serie lue dans Recharges
+    # VE, y compris les jours pas encore releves) ; None sans cette source.
+    # Sert a dire la part tombee apres le dernier releve (tableau de bord).
+    recharges_ve_jours: pd.Series | None = None
     # Dates du CSV que pandas n'a pas su lire : ces journees sont absentes de
     # tous les calculs alors qu'elles restent visibles dans l'onglet Saisie.
     dates_illisibles: list = field(default_factory=list)
