@@ -139,3 +139,79 @@ def test_changer_la_production_ne_questionne_pas_les_heures_creuses(
     _cellule(vue, 1, "Prod_Jour", "21")
     assert vue._enregistrer()
     assert questions == []
+
+
+# ---------------------------------------------------------------------------
+# Une seule des deux cases heures creuses / heures pleines remplie
+# (decision de l'auteur du 18/11/2026) : l'autre manque, et le jour n'aurait pas
+# de detail complet. Une question, pas un refus.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("remplie, manquante", [
+    ({"Conso_HC": "4"}, "heures pleines"),
+    ({"Conso_HP": "6"}, "heures creuses"),
+])
+def test_une_seule_case_hc_ou_hp_est_demandee(vue, questions, remplie,
+                                              manquante):
+    _nouvelle_journee(vue, Conso_réseau_Jour="10", **remplie)
+    assert not vue._enregistrer()
+    assert _dates_du_fichier(vue) == _DATES_DEPART
+    assert len(questions) == 1
+    _titre, message, action = questions[0]
+    assert "04/05/2026" in message
+    assert f"pas les {manquante}" in message
+    assert action == "Enregistrer quand même"
+
+
+def test_aucune_case_hc_hp_ne_pose_pas_de_question(vue, questions):
+    """Le total seul est une saisie permise (jour sans detail)."""
+    _nouvelle_journee(vue, Prod_Jour="15", Conso_réseau_Jour="10")
+    assert vue._enregistrer()
+    assert questions == []
+
+
+def test_une_seule_case_hc_hp_ancienne_n_est_pas_controlee(tmp_path, qapp,
+                                                          questions):
+    """Un jour venu d'un import avec une seule case ne bloque pas la
+    correction d'une autre valeur."""
+    from types import SimpleNamespace
+
+    import gui_theme
+    from views.saisie import SaisieView
+
+    csv = tmp_path / "Releves-pv.csv"
+    csv.write_text(
+        "Date;Prod_Jour;Inj_Jour;Conso_réseau_Jour;Conso_HC;Conso_HP\n"
+        "01/05/2026;20,5;15,2;10;4;\n", encoding="utf-8")
+    vue = SaisieView(SimpleNamespace(releves_path=str(csv),
+                                     current_period="all", puissance_kwc=6.0),
+                     gui_theme.LIGHT)
+    vue.populate("all")
+    _cellule(vue, 1, "Prod_Jour", "21")
+    assert vue._enregistrer()
+    assert questions == []
+
+
+def test_le_message_d_une_case_manquante_ne_parle_pas_de_contradiction(
+        vue, questions):
+    _nouvelle_journee(vue, Conso_réseau_Jour="10", Conso_HC="4")
+    assert not vue._enregistrer()
+    _titre, message, _action = questions[0]
+    assert "Il manque une case" in message
+    assert "se contredisent" not in message
+    assert "injection" not in message.lower()
+
+
+def test_une_contradiction_et_une_case_manquante_se_disent_ensemble(
+        vue, questions):
+    """Deux journees touchees : l'une se contredit, l'autre est a moitie
+    remplie. Une seule question, avec les deux paragraphes."""
+    _nouvelle_journee(vue, Prod_Jour="5", Inj_Jour="9")
+    # Une journee deja enregistree dont on vide les heures creuses.
+    _cellule(vue, 1, "Conso_HC", "")
+    assert not vue._enregistrer()
+    assert len(questions) == 1
+    _titre, message, _action = questions[0]
+    assert "Ces valeurs se contredisent" in message
+    assert "Il manque aussi une case" in message

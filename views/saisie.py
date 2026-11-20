@@ -901,6 +901,9 @@ class SaisieView(BaseView):
                        for c in cols)
 
         problemes: list[str] = []
+        # Journees a moitie remplies (une seule des deux cases HC / HP) :
+        # un autre message, car rien ne se contredit, il manque une case.
+        incompletes: list[str] = []
         for row, avant in lignes:
             prod, inj = nombre(row.get("Prod_Jour", "")), nombre(
                 row.get("Inj_Jour", ""))
@@ -920,17 +923,43 @@ class SaisieView(BaseView):
                     f"  - {row['Date']} : heures creuses {row['Conso_HC']} + "
                     f"heures pleines {row['Conso_HP']}, mais "
                     f"{row['Conso_réseau_Jour']} kWh achetés au total")
-        if not problemes:
+            # Une seule des deux cases remplie : l'autre manque, le jour n'a
+            # pas son detail complet (decision du 18/11/2026).
+            hc_texte = (row.get("Conso_HC") or "").strip()
+            hp_texte = (row.get("Conso_HP") or "").strip()
+            if (bool(hc_texte) != bool(hp_texte)
+                    and touche(row, avant, "Conso_HC", "Conso_HP")):
+                remplie, vide = (("creuses", "pleines") if hc_texte
+                                 else ("pleines", "creuses"))
+                incompletes.append(
+                    f"  - {row['Date']} : seules les heures {remplie} "
+                    f"({hc_texte or hp_texte}) sont remplies, pas les heures "
+                    f"{vide}")
+        if not problemes and not incompletes:
             return True
+        parties = []
+        if problemes:
+            parties.append(
+                "Ces valeurs se contredisent :\n\n"
+                + "\n".join(problemes[:5])
+                + "\n\nL'injection ne peut pas dépasser la production (on "
+                "n'injecte que le surplus), et heures creuses + heures "
+                "pleines font le total acheté. Enregistrées telles quelles, "
+                "elles fausseraient l'autoconsommation et les montants.\n\n"
+                "Si c'est une faute de frappe, cliquez sur Annuler et "
+                "corrigez-la.")
+        if incompletes:
+            parties.append(
+                ("Il manque une case :\n\n" if not problemes
+                 else "Il manque aussi une case :\n\n")
+                + "\n".join(incompletes[:5])
+                + "\n\nLes heures creuses et les heures pleines vont "
+                "ensemble : avec une seule des deux, le détail de la journée "
+                "est incomplet.\n\n"
+                "Si l'autre case est simplement oubliée, cliquez sur "
+                "Annuler et remplissez-la ; sinon enregistrez quand même.")
         return confirmer(
-            self, "Valeurs à vérifier",
-            "Ces valeurs se contredisent :\n\n" + "\n".join(problemes[:5])
-            + "\n\nL'injection ne peut pas dépasser la production (on "
-            "n'injecte que le surplus), et heures creuses + heures pleines "
-            "font le total acheté. Enregistrées telles quelles, elles "
-            "fausseraient l'autoconsommation et les montants.\n\n"
-            "Si c'est une faute de frappe, cliquez sur Annuler et "
-            "corrigez-la.",
+            self, "Valeurs à vérifier", "\n\n".join(parties),
             "Enregistrer quand même", avertissement=True)
 
     def _enregistrer(self) -> bool:
