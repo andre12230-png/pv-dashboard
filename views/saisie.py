@@ -34,6 +34,21 @@ from views._helpers import phrase_import, resume_import
 JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 
 
+def texte_import_impossible(exc: Exception) -> str:
+    """Le texte de la boîte « Import impossible ».
+
+    Un refus rédigé par l'application elle-même (ValueError : courbe de
+    charge, mauvais bouton, ancien classeur...) explique déjà tout : lui
+    ajouter « le fichier est peut-être abîmé » le contredisait (N20, audit
+    du 11-11-2026). Pour une erreur technique de Python, la piste du fichier
+    abîmé ou d'un autre format reste donnée."""
+    texte = f"Import impossible :\n\n{erreur_en_clair(exc)}"
+    if type(exc) is ValueError:
+        return texte
+    return (texte + "\n\nLe fichier est peut-être abîmé, ou d'un autre "
+            "format que celui attendu.")
+
+
 class _DelegueDate(QStyledItemDelegate):
     """Affiche le jour de la semaine devant la date : « mer. 23/09/2026 ».
 
@@ -594,11 +609,7 @@ class SaisieView(BaseView):
             # Pas seulement OSError / ValueError : un .xlsx abime ou un .xls
             # renomme levent d'autres erreurs (BadZipFile...), qui faisaient
             # echouer l'import sans le moindre message.
-            QMessageBox.warning(
-                self, titre,
-                f"Import impossible :\n\n{erreur_en_clair(exc)}\n\n"
-                "Le fichier est peut-être abîmé, ou d'un autre format que "
-                "celui attendu.")
+            QMessageBox.warning(self, titre, texte_import_impossible(exc))
             return
 
         # Fusionne chaque grandeur (production, conso, injection) dans les
