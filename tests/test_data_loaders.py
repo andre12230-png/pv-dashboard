@@ -1781,3 +1781,63 @@ def test_detail_hphc_incomplet_jamais_pris_pour_un_detail_mesure(tmp_path):
     jour2 = pd.Timestamp("2026-05-02")
     assert reseau.loc[jour2, "soutirage_hc_kwh"] == pytest.approx(0.5)
     assert reseau.loc[jour2, "soutirage_hp_kwh"] == pytest.approx(1.5)
+
+
+# ---------------------------------------------------------------------------
+# N14 (audit nouvel utilisateur du 11-11-2026) : un Releves-pv.csv réécrit par
+# un tableur peut porter des dates AAAA-MM-JJ. pandas (dayfirst=True) lisait
+# « 2026-10-01 » comme le 10 janvier, sans rien dire.
+# ---------------------------------------------------------------------------
+
+def _csv_dates_iso(tmp_path):
+    p = tmp_path / "r.csv"
+    p.write_text(
+        "Date;Prod_Jour;Inj_Jour;Conso_réseau_Jour;Conso_HC;Conso_HP\n"
+        "2026-10-01;10;;;;\n"
+        "2026-10-02;20;;;;\n"
+        "2026-10-25;30;;;;\n",
+        encoding="utf-8",
+    )
+    return str(p)
+
+
+def test_dates_iso_lues_a_l_endroit(tmp_path):
+    production, _ = dl.load_releves_pv(_csv_dates_iso(tmp_path))
+    # Les jours manquants sont comblés : on vérifie les jours saisis.
+    assert production.index.min().strftime("%d/%m/%Y") == "01/10/2026"
+    assert production.index.max().strftime("%d/%m/%Y") == "25/10/2026"
+    val = production["production_kwh"]
+    assert val[pd.Timestamp("2026-10-01")] == 10
+    assert val[pd.Timestamp("2026-10-02")] == 20
+    assert val[pd.Timestamp("2026-10-25")] == 30
+
+
+def test_dates_iso_ne_sont_pas_illisibles(tmp_path):
+    assert dl.dates_illisibles(_csv_dates_iso(tmp_path)) == []
+
+
+def test_dates_iso_affichees_en_format_francais_dans_la_saisie(tmp_path):
+    lignes = dl.read_releves_raw(_csv_dates_iso(tmp_path))
+    assert [r["Date"] for r in lignes] == ["01/10/2026", "02/10/2026",
+                                           "25/10/2026"]
+
+
+def test_date_iso_et_fr_du_meme_jour_sont_un_doublon(tmp_path):
+    p = tmp_path / "r.csv"
+    p.write_text(
+        "Date;Prod_Jour;Inj_Jour;Conso_réseau_Jour;Conso_HC;Conso_HP\n"
+        "01/10/2026;10;;;;\n"
+        "2026-10-01;12;;;;\n",
+        encoding="utf-8",
+    )
+    assert len(dl.dates_en_double(str(p))) == 1
+
+
+def test_date_iso_impossible_reste_signalee(tmp_path):
+    p = tmp_path / "r.csv"
+    p.write_text(
+        "Date;Prod_Jour;Inj_Jour;Conso_réseau_Jour;Conso_HC;Conso_HP\n"
+        "2026-13-40;10;;;;\n",
+        encoding="utf-8",
+    )
+    assert dl.dates_illisibles(str(p)) == ["2026-13-40"]

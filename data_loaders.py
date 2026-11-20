@@ -120,6 +120,9 @@ _RELEVES_HC_CANDIDATES = ("Conso_HC", "HC", "Heures_creuses")
 _RELEVES_HP_CANDIDATES = ("Conso_HP", "HP", "Heures_pleines")
 
 
+_RE_DATE_ISO_STRICTE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[ T]00:00(?::00)?)?$")
+
+
 def _read_releves_csv(path: str) -> pd.DataFrame:
     """Lit le CSV consolide en gerant l'encodage et le separateur FR."""
     for encoding in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
@@ -145,7 +148,34 @@ def _read_releves_csv(path: str) -> pd.DataFrame:
             "comme Excel en français. Réenregistrez-le au format « CSV "
             "(séparateur : point-virgule) », ou remplacez les virgules qui "
             "séparent les colonnes par des points-virgules.")
+    _dates_iso_vers_fr(df)
     return df
+
+
+def _dates_iso_vers_fr(df: pd.DataFrame) -> None:
+    """Écrit en JJ/MM/AAAA les dates AAAA-MM-JJ de la colonne Date.
+
+    Un tableur peut réécrire les dates du fichier en AAAA-MM-JJ. Or pandas, avec
+    dayfirst=True, lisait « 2026-10-01 » comme le 10 janvier, sans rien dire
+    (audit du 11-11-2026, N14). On convertit donc ici, une fois pour toutes,
+    les dates ISO valides ; une date ISO impossible (« 2026-13-40 ») reste
+    telle quelle et sera signalée illisible."""
+    date_col = _first_matching(df.columns, _RELEVES_DATE_CANDIDATES)
+    if date_col is None:
+        return
+
+    def _convertir(texte: str) -> str:
+        brut = texte.strip()
+        jour = _RE_DATE_ISO_STRICTE.match(brut)
+        if not jour:
+            return texte
+        try:
+            d = _date(int(jour[1]), int(jour[2]), int(jour[3]))
+        except ValueError:
+            return texte
+        return d.strftime("%d/%m/%Y")
+
+    df[date_col] = [_convertir(v) for v in df[date_col]]
 
 
 def load_releves_pv(path: str) -> tuple[pd.DataFrame, pd.DataFrame]:

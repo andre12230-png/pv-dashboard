@@ -109,6 +109,34 @@ def _noter_unite_devinee(notes: list | None, en_kwh: bool) -> None:
                      "(d'après leur grandeur), converties en kWh.")
 
 
+_MESSAGE_VIRGULE_DECIMALE = (
+    "Une ligne ressemble à « {ligne} » : la virgule semble servir à la fois "
+    "de séparateur de colonnes et de virgule décimale. La valeur lue est "
+    "{lue}, sans les décimales. Si vous vouliez {voulue}, réenregistrez le "
+    "fichier avec le point-virgule (;) comme séparateur.")
+
+
+def _virgule_decimale_ambigue(cellules: list[str], virgule: bool) -> bool:
+    """« 01/10/2026,12,571 » : date, puis deux entiers dont le second a trois
+    chiffres, dans un fichier separe par des virgules. Peut etre 12,571 kWh
+    (virgule decimale) ou deux colonnes : on ne devine pas, on le dit (N7,
+    audit du 11-11-2026)."""
+    return (virgule and len(cellules) == 3
+            and re.fullmatch(r"\d{1,4}", cellules[1]) is not None
+            and re.fullmatch(r"\d{3}", cellules[2]) is not None)
+
+
+def _noter_virgule_decimale(notes: list | None, ligne: str,
+                            cellules: list[str], virgule: bool) -> None:
+    if notes is None or not _virgule_decimale_ambigue(cellules, virgule):
+        return
+    msg = _MESSAGE_VIRGULE_DECIMALE.format(
+        ligne=ligne.strip(), lue=cellules[1],
+        voulue=f"{cellules[1]},{cellules[2]}")
+    if msg not in notes:
+        notes.append(msg)
+
+
 def _noter_lignes_ecartees(notes: list | None, jours: list[str]) -> None:
     """Des lignes commencent par une date mais ne portent aucune valeur
     lisible : elles sont ignorees, et on le dit au lieu de se taire."""
@@ -267,6 +295,12 @@ def _colonne_des_kwh(donnees: list[tuple[str, list[str], bool]],
                         if not (i < len(noms) and _RE_COLONNE_EUROS.search(noms[i])))
     if len(candidates) <= 1:
         return candidates[0] if candidates else None
+    for _jour, cellules, virgule in donnees:
+        if _virgule_decimale_ambigue(cellules, virgule):
+            raise ValueError(_MESSAGE_VIRGULE_DECIMALE.format(
+                ligne=",".join(cellules), lue=cellules[1],
+                voulue=f"{cellules[1]},{cellules[2]}")
+                + " Le fichier n'est pas lu.")
     trouvees = [f"« {noms[i]} »" if i < len(noms) and noms[i]
                 else f"colonne {i + 1}" for i in candidates]
     raise ValueError(
@@ -1199,6 +1233,7 @@ def parse_enphase_texte(texte: str, notes: list | None = None
         jour = _parse_jour_any(cellules[0])
         if jour is None:
             continue  # entete ou ligne de metadonnees
+        _noter_virgule_decimale(notes, ligne, cellules, virgule)
         valeur = next(
             (v for v in (_nombre_cellule(c, virgule) for c in cellules[1:])
              if v is not None),
