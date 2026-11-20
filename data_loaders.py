@@ -123,6 +123,29 @@ _RELEVES_HP_CANDIDATES = ("Conso_HP", "HP", "Heures_pleines")
 _RE_DATE_ISO_STRICTE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[ T]00:00(?::00)?)?$")
 
 
+_RE_DEBUT_DE_DATE = re.compile(r"^\d{1,4}[/-]\d{1,2}[/-]\d{1,4}")
+
+
+def _entete_absent(colonnes) -> str | None:
+    """Si la « ligne d'en-tête » lue est en fait une ligne de données (un
+    en-tête supprimé), un message qui le dit ; sinon None (N21, audit du
+    11-11-2026 : le message montrait la liste telle que Python l'écrit,
+    ['01/10/2026', '5,68', ...])."""
+    if len(colonnes) == 0 or not _RE_DEBUT_DE_DATE.match(str(colonnes[0]).strip()):
+        return None
+    exemple = ", ".join(f"« {c} »" for c in list(colonnes)[:3])
+    return (
+        f"La première ligne du fichier ressemble à une ligne de données "
+        f"({exemple}…), pas à une ligne d'en-tête : l'en-tête a sans doute "
+        "été supprimé.\n\nRemettez-le en première ligne, avec le "
+        "Bloc-notes :\n" + ";".join(RELEVES_HEADER))
+
+
+def _colonnes_en_clair(colonnes) -> str:
+    """Les noms de colonnes entre guillemets français, pas en liste Python."""
+    return ", ".join(f"« {c} »" for c in colonnes) or "aucune"
+
+
 def _read_releves_csv(path: str) -> pd.DataFrame:
     """Lit le CSV consolide en gerant l'encodage et le separateur FR."""
     for encoding in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
@@ -200,8 +223,9 @@ def load_releves_pv(path: str) -> tuple[pd.DataFrame, pd.DataFrame]:
 
     if date_col is None or prod_col is None:
         raise ValueError(
-            f"Releves-pv.csv non reconnu ({path}). "
-            f"Colonnes trouvées : {list(df.columns)}"
+            _entete_absent(df.columns)
+            or f"Releves-pv.csv non reconnu ({path}). "
+            f"Colonnes trouvées : {_colonnes_en_clair(df.columns)}."
         )
 
     def _to_num(series: pd.Series) -> pd.Series:
@@ -366,12 +390,15 @@ def read_releves_raw(path: str) -> list[dict[str, str]]:
     # reecrivait le fichier a partir de ces chaines vides : des annees de
     # releves detruites, et l'anomalie d'en-tete effacee du meme coup.
     if manquantes:
+        absent = _entete_absent(df.columns)
+        if absent:
+            raise ValueError(absent)
         raise ValueError(
             f"{os.path.basename(path)} : "
             f"{accorde(len(manquantes), 'colonne')} "
             f"{accorde(len(manquantes), 'introuvable')} dans "
             f"l'en-tête : {', '.join(manquantes)}.\n"
-            f"En-têtes lus dans le fichier : {list(df.columns)}.\n"
+            f"En-têtes lus dans le fichier : {_colonnes_en_clair(df.columns)}.\n"
             "Aucun des noms acceptés ne correspond. Le fichier n'est pas lu, "
             "car une colonne lue vide serait effacée au premier "
             "enregistrement.\n"

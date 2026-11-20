@@ -1841,3 +1841,25 @@ def test_date_iso_impossible_reste_signalee(tmp_path):
         encoding="utf-8",
     )
     assert dl.dates_illisibles(str(p)) == ["2026-13-40"]
+
+
+# ---------------------------------------------------------------------------
+# N21 (audit du 11-11-2026) : en-tete supprime -> le message montrait la
+# liste telle que Python l'ecrit : ['01/10/2026', '5,68', ...].
+# ---------------------------------------------------------------------------
+
+def _csv_sans_entete(tmp_path):
+    p = tmp_path / "r.csv"
+    p.write_text("01/10/2026;5,68;1;2;;\n02/10/2026;6,1;1;2;;\n",
+                 encoding="utf-8")
+    return str(p)
+
+
+@pytest.mark.parametrize("lecteur", ["load_releves_pv", "read_releves_raw"])
+def test_entete_supprime_message_sans_liste_python(tmp_path, lecteur):
+    with pytest.raises(ValueError) as exc:
+        getattr(dl, lecteur)(_csv_sans_entete(tmp_path))
+    texte = str(exc.value)
+    assert "['" not in texte and "']" not in texte      # pas de liste Python
+    assert "première ligne" in texte                     # on dit ce qui manque
+    assert "Date" in texte and "Prod_Jour" in texte      # et ce qu'il faut
