@@ -13,6 +13,7 @@ data_loaders reimporte tout ce qui est ici : les appels existants
 
 from __future__ import annotations
 
+import os
 import re
 import statistics
 from datetime import date as _date
@@ -1042,6 +1043,29 @@ def _refuser_annees_d_avant_2000(resultat: dict[str, dict[str, str]]
     return resultat
 
 
+_ANCIENS_CLASSEURS = (".xls", ".xlsb", ".ods")
+
+
+def _refuser_ancien_classeur(path: str) -> None:
+    """Un ancien classeur (.xls, .xlsb, .ods) n'est pas lu : on le dit en
+    clair, au lieu de le prendre pour du texte et d'annoncer « type de
+    donnees introuvable » (N18, audit du 11-11-2026). Un fichier texte qui
+    porte seulement ce nom (certains portails appellent « .xls » un CSV)
+    reste lu comme avant : seul un contenu binaire est refuse."""
+    extension = os.path.splitext(path)[1].lower()
+    if extension not in _ANCIENS_CLASSEURS:
+        return
+    with open(path, "rb") as fh:
+        debut = fh.read(2000)
+    if b"\x00" not in debut and not debut.startswith(b"PK"):
+        return
+    raise ValueError(
+        f"Ce format de fichier ({extension}) n'est pas lu par l'application."
+        "\n\nOuvrez-le dans Excel (ou LibreOffice), puis « Enregistrer "
+        "sous » au format .xlsx, ou téléchargez-le de nouveau en .csv, et "
+        "réessayez.")
+
+
 def parse_enedis_fichier(path: str, notes: list | None = None
                          ) -> dict[str, dict[str, str]]:
     """
@@ -1062,6 +1086,7 @@ def parse_enedis_fichier(path: str, notes: list | None = None
 def _lire_enedis_fichier(path: str, notes: list | None
                          ) -> dict[str, dict[str, str]]:
     """Le travail de parse_enedis_fichier, avant le controle des annees."""
+    _refuser_ancien_classeur(path)
     if path.lower().endswith((".xlsx", ".xlsm")):
         index = parse_enedis_index_xlsx(path, notes)
         if index is not None:
@@ -1296,6 +1321,7 @@ def parse_enphase_fichier(path: str, notes: list | None = None
 def _lire_production(path: str, notes: list | None
                      ) -> dict[str, dict[str, str]]:
     """Le travail de parse_enphase_fichier, avant le controle des annees."""
+    _refuser_ancien_classeur(path)
     if path.lower().endswith((".xlsx", ".xlsm")):
         rapport = parse_rapport_onduleur_xlsx(path, notes)
         if rapport is None:
