@@ -47,7 +47,8 @@ financier et l'amortissement des {invest} investis.</p>
 <h3 style="color:#1F3A6B">La première fois</h3>
 <p>Trois choses à faire, dans cet ordre, avant que les chiffres aient un
 sens :</p>
-<p><b>1. Décrire votre installation.</b> Onglet <b>Paramètres</b>, bouton
+<p><b>1. Décrire votre installation.</b> Bouton <b>Remplir mes
+réglages</b> du Tableau de bord, ou onglet <b>Paramètres</b>, bouton
 <b>Modifier mes réglages</b> : puissance, coût, ce que vous vendez (votre
 surplus, toute votre production, ou rien), dates de votre contrat, prix
 de rachat, fournisseur et prix de votre électricité, et la part de votre
@@ -315,7 +316,13 @@ virgule ou tabulation. Deux exigences : <b>une valeur par jour</b> (une
 courbe heure par heure ou à la demi-heure est refusée : téléchargez le relevé
 quotidien), et un en-tête qui dise de quelle grandeur il s'agit — un mot comme
 « consommation », « injection » ou « production » — car l'application refuse
-de deviner dans quelle colonne ranger vos chiffres.</p>
+de deviner dans quelle colonne ranger vos chiffres. Un fichier où la virgule
+sert à la fois à séparer les colonnes et à écrire les décimales
+(« 01/10/2026,12,571 ») est refusé : réenregistrez-le avec le point-virgule
+(à l'import de la production, le récapitulatif le signale). Un ancien
+classeur (<code>.xls</code>, <code>.xlsb</code>, <code>.ods</code>) n'est lu
+par aucun des deux imports : enregistrez-le en <code>.xlsx</code>, ou
+téléchargez-le en <code>.csv</code>.</p>
 <p><b>Le détail heures creuses / heures pleines sans passer par votre
 fournisseur.</b> Dans votre espace client <b>Enedis</b>, l'export des
 <b>index quotidiens</b> (un fichier <code>Export_…_Index_….xlsx</code>)
