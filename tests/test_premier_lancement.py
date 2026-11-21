@@ -66,6 +66,20 @@ def test_le_tableau_de_bord_ouvre_mes_reglages(fenetre_neuve):
     assert "Remplir mes réglages" in boutons
 
 
+def test_les_boutons_remplir_mes_reglages_ont_le_style_de_la_charte(
+        fenetre_neuve):
+    # Audit du 11-11, N23 : sans nom de style, ces boutons gardaient l'allure
+    # brute de Qt, differente de tous les autres boutons de l'appli.
+    from PySide6.QtWidgets import QPushButton
+    fenetre_neuve._switch_view("dashboard")
+    boutons = [b for b in
+               fenetre_neuve.views["dashboard"].findChildren(QPushButton)
+               if b.text() == "Remplir mes réglages"]
+    assert boutons
+    for b in boutons:
+        assert b.objectName() in ("ActionBtn", "SaveBtn"), b.objectName()
+
+
 def test_les_parametres_ouvrent_mes_reglages(fenetre_neuve):
     from PySide6.QtWidgets import QPushButton
     fenetre_neuve._switch_view("settings")

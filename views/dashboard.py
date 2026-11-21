@@ -550,6 +550,7 @@ class DashboardView(BaseView):
         v.addWidget(texte)
         if callable(self.ouvrir_reglages):
             bouton = QPushButton("Remplir mes réglages")
+            bouton.setObjectName("SaveBtn")  # action principale (charte)
             bouton.setCursor(Qt.PointingHandCursor)
             bouton.clicked.connect(self.ouvrir_reglages)
             v.addWidget(bouton, alignment=Qt.AlignLeft)

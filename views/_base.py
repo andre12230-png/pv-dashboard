@@ -157,6 +157,7 @@ class BaseView(QWidget):
         ligne.addWidget(texte, stretch=1)
         if callable(self.ouvrir_reglages):
             bouton = QPushButton("Remplir mes réglages")
+            bouton.setObjectName("ActionBtn")  # style des boutons (charte)
             bouton.setCursor(Qt.PointingHandCursor)
             bouton.clicked.connect(self.ouvrir_reglages)
             ligne.addWidget(bouton, alignment=Qt.AlignVCenter)
