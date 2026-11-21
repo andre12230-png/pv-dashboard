@@ -92,25 +92,6 @@ def _axes(carte):
     return [ax for c in carte.findChildren(MplCanvas) for ax in c.fig.axes]
 
 
-def test_production_jour_par_jour_chaque_jour_chiffre(qapp):
-    from types import SimpleNamespace
-
-    from gui_theme import LIGHT
-    from views.dashboard import DashboardView
-
-    jours = pd.date_range("2026-09-01", "2026-09-05", freq="D")
-    df = pd.DataFrame({"production_kwh": [20.0, 25.8, 18.2, 0.0, 22.4]},
-                      index=jours)
-    vue = DashboardView.__new__(DashboardView)
-    vue.data = SimpleNamespace(df=df, start_oa=pd.Timestamp("2022-06-28").date())
-    vue.theme = LIGHT
-    ax = _axes(vue._carte_production_jours(df))[0]
-    assert _textes(ax) == ["20,0", "25,8", "18,2", "", "22,4"]
-    # Le meilleur jour reste mis en valeur : son chiffre est en gras.
-    gras = [t.get_text() for t in ax.texts if t.get_fontweight() == "bold"]
-    assert gras == ["25,8"]
-
-
 def test_statistiques_annuelles_chiffrees(qapp):
     from gui_theme import LIGHT
     from views.stats import StatsView

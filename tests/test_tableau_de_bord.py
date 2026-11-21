@@ -86,50 +86,6 @@ def test_un_mois_en_cours_est_compare_aux_memes_dates(qapp):
     assert badge.text() == "+20\xa0% par rapport à septembre 2025"
 
 
-def _axe_des_jours(carte):
-    """Le trace matplotlib de la carte « Production jour par jour »."""
-    from gui_widgets import MplCanvas
-    return carte.findChildren(MplCanvas)[0].fig.axes[0]
-
-
-def test_un_mois_se_lit_jour_par_jour_a_plat(qapp):
-    """Charte du 29/09/2026 : raccourcir avant de tourner. Sur un seul mois,
-    chaque barre porte son numero de jour, a l'horizontale, sans en sauter ;
-    le mois est ecrit une fois sous l'axe (c'etait « 01/09 » a 45°, un jour
-    sur deux)."""
-    df = _serie("2026-09-01", "2026-09-28", 20.0)
-    ax = _axe_des_jours(_vue(df)._carte_production_jours(df))
-    etiquettes = ax.get_xticklabels()
-    assert [t.get_text() for t in etiquettes] == [str(j) for j in range(1, 29)]
-    assert all(t.get_rotation() == 0 for t in etiquettes)
-    assert ax.get_xlabel() == "Septembre 2026"
-
-
-def test_sur_deux_mois_la_date_garde_son_mois(qapp):
-    """A cheval sur deux mois, le jour seul serait ambigu : « 25/08 »."""
-    df = _serie("2026-08-20", "2026-09-13", 20.0)
-    ax = _axe_des_jours(_vue(df)._carte_production_jours(df))
-    textes = [t.get_text() for t in ax.get_xticklabels()]
-    assert textes[0] == "20/08" and all("/" in t for t in textes)
-
-
-def test_le_meilleur_jour_est_signale(qapp):
-    """Etape 2 : la production jour par jour met en valeur le meilleur jour."""
-    df = _serie("2026-09-01", "2026-09-13", 20.0)
-    df.loc["2026-09-03", "production_kwh"] = 25.8
-    carte = _vue(df)._carte_production_jours(df)
-    textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
-    assert "Meilleur jour 03/09" in textes
-    assert "25,8\xa0kWh" in textes
-
-
-def test_une_annee_se_lit_semaine_par_semaine(qapp):
-    df = _serie("2025-01-01", "2025-12-31", 10.0)
-    carte = _vue(df)._carte_production_jours(df)
-    textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
-    assert "SEMAINE PAR SEMAINE" in textes.upper()
-
-
 def test_amortissement_additionne_ventes_economies_et_primes_versees():
     """Un seul calcul pour la Synthese financiere et le tableau de bord."""
     from types import SimpleNamespace
@@ -560,35 +516,6 @@ def test_injection_jamais_relevee_n_est_pas_dite_estimee():
     assert "maximum" in aide
 
 
-def test_les_mois_incomplets_sont_hachures_et_jamais_records():
-    """Audit du 04/10/2026 : sur toute la periode, le mois de mise en
-    service (5 jours) et le mois en cours etaient traces comme des mois
-    entiers. Ils restent la, hachures, et la note le dit."""
-    from types import SimpleNamespace
-
-    from PySide6.QtWidgets import QApplication, QLabel
-
-    from gui_theme import LIGHT
-    from gui_widgets import MplCanvas
-    from views.dashboard import DashboardView
-    QApplication.instance() or QApplication([])
-    jours = pd.date_range("2024-04-26", "2025-10-10", freq="D")
-    prod = [10.0] * len(jours)
-    prod[0] = 400.0            # un jour enorme dans le mois incomplet d'avril
-    df = pd.DataFrame({"production_kwh": prod}, index=jours)
-    tableau = DashboardView.__new__(DashboardView)
-    tableau.data = SimpleNamespace(df=df)
-    tableau.theme = LIGHT
-    carte = tableau._carte_production_jours(df)
-    textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
-    assert "04/2024" not in textes.split("Meilleur mois")[-1][:12]
-    assert "incomplets" in textes
-    ax = carte.findChildren(MplCanvas)[0].fig.axes[0]
-    hachures = [p.get_hatch() for p in ax.patches]
-    assert hachures[0] and hachures[-1]          # avril 2024, octobre 2025
-    assert not hachures[1]
-
-
 # -----------------------------------------------------------------------------
 # La part d'une recharge tombee sur un jour pas encore releve (decision du
 # 03/11/2026 : sans elle, le mois en cours ne concorde pas avec Recharges VE)
@@ -654,3 +581,38 @@ def test_pas_de_phrase_quand_tout_est_releve(qapp):
                                    4.5, 0.7)
     textes = " ".join(lbl.text() for lbl in carte.findChildren(QLabel))
     assert "pas encore relevés" not in textes
+
+
+# -----------------------------------------------------------------------------
+# Allegement du 21-11-2026 (choix de l'auteur) : la carte « Production jour
+# par jour » redisait les petites barres de la tuile « Production ». Elle
+# disparait ; son meilleur jour passe dans la tuile.
+# -----------------------------------------------------------------------------
+
+
+def _textes_tuile(vue, df):
+    tuile = vue._carte_production(df, "all", df["production_kwh"].sum())
+    return " ".join(lbl.text() for lbl in tuile.findChildren(QLabel))
+
+
+def test_le_meilleur_jour_est_dans_la_tuile_production(qapp):
+    df = _serie("2026-09-01", "2026-09-13", 20.0)
+    df.loc["2026-09-03", "production_kwh"] = 25.8
+    textes = _textes_tuile(_vue(df), df)
+    assert "Meilleur jour 03/09" in textes
+    assert "25,8\xa0kWh" in textes
+
+
+def test_sur_plusieurs_annees_le_meilleur_mois_ignore_les_mois_incomplets(qapp):
+    jours = pd.date_range("2024-04-26", "2025-10-10", freq="D")
+    prod = [10.0] * len(jours)
+    prod[0] = 400.0            # un jour enorme dans le mois incomplet d'avril
+    df = pd.DataFrame({"production_kwh": prod}, index=jours)
+    textes = _textes_tuile(_vue(df), df)
+    assert "Meilleur mois" in textes
+    assert "04/2024" not in textes
+
+
+def test_le_tableau_de_bord_n_a_plus_la_carte_production_jour_par_jour():
+    from views.dashboard import DashboardView
+    assert not hasattr(DashboardView, "_carte_production_jours")

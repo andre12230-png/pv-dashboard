@@ -117,10 +117,10 @@ fournisseur — sont réunies sous le bouton <b>🗂️ Bilans et
 comparaisons…</b>, qui les propose dans un petit menu. La page affichée y
 est cochée, et le bouton reste surligné.</p>
 <p><b>Tableau de bord</b> — vue d'ensemble de la période choisie : la part de
-soleil dans votre consommation (jauge), la production comparée à l'an passé,
-où va votre soleil et d'où vient votre électricité, le bilan financier, où
-en est le remboursement de l'installation, et la production jour par jour
-avec votre meilleur jour.</p>
+soleil dans votre consommation (jauge), la production comparée à l'an passé
+avec son meilleur jour, où va votre soleil et d'où vient votre électricité,
+le bilan financier et où en est le remboursement de l'installation. Le
+détail jour par jour est dans <b>Relevés journaliers</b>.</p>
 <p><b>Saisie quotidienne</b> — pour entrer ou corriger les relevés d'un jour.</p>
 <p><b>Relevés journaliers</b> — le journal détaillé, une ligne par jour, et
 les totaux de la période en bas du tableau.</p>

@@ -115,8 +115,7 @@ MOIS_D_HIER = f"month-{date.today() - timedelta(days=1):%Y-%m}"
 
 @pytest.mark.parametrize("vue, periode, attendus", [
     ("dashboard", MOIS_D_HIER, ["CIRCULATION DE L'ÉNERGIE",
-                         "REMBOURSEMENT DE L'INSTALLATION",
-                         "PRODUCTION JOUR PAR JOUR"]),
+                         "REMBOURSEMENT DE L'INSTALLATION"]),
     ("categories", f"year-{date.today().year - 1}",
      ["CIRCULATION DE L'ÉNERGIE", "DÉTAIL PAR POSTE"]),
     ("accounts", "all", ["REMBOURSEMENT DE L'INSTALLATION"]),
@@ -187,3 +186,9 @@ def test_la_notice_n_a_plus_de_titre_dans_le_texte(fenetre):
     fenetre._switch_view("aide")
     assert not any("<h3" in lbl.text()
                    for lbl in fenetre.views["aide"].findChildren(QLabel))
+
+
+def test_plus_de_carte_production_jour_par_jour(fenetre):
+    """Allegement du 21-11-2026 : la carte disparait du tableau de bord."""
+    assert "PRODUCTION JOUR PAR JOUR" not in _entetes(
+        fenetre, "dashboard", MOIS_D_HIER)

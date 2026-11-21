@@ -136,17 +136,6 @@ def test_les_petites_barres_de_la_tuile_prennent_la_teinte_pale(theme):
     assert couleur == adoucir(jaune).upper(), couleur
 
 
-def test_le_jour_par_jour_n_estompe_plus_par_transparence():
-    """Le graphique jour par jour prend la teinte pale du theme au lieu
-    d'un jaune transparent pose sur le fond (qui donnait l'olive)."""
-    import inspect
-
-    import views.dashboard as tableau
-    source = inspect.getsource(tableau)
-    assert 'to_rgba(CC["production"], 0.45)' not in source
-    assert "adoucir(" in source
-
-
 # ── 3. La ligne choisie d'une liste deroulante se voit ─────────────────────
 
 def _lignes_de_la_liste(app, t):

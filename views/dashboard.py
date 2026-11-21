@@ -1,10 +1,9 @@
 """Vue Tableau de bord : jauge d'autoproduction, production de la periode,
-repartition de l'energie, bilan financier, remboursement de l'installation
-et production jour par jour (refonte graphique du 14/09/2026)."""
+repartition de l'energie, bilan financier et remboursement de l'installation
+(refonte graphique du 14/09/2026 ; carte « Production jour par jour » retiree
+le 21-11-2026, son meilleur jour est dans la tuile Production)."""
 from __future__ import annotations
 
-import matplotlib.colors as mcolors
-import numpy as np
 import pandas as pd
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
@@ -18,7 +17,6 @@ from PySide6.QtWidgets import (
 )
 
 from gui_theme import CHART_COLORS as CC
-from gui_theme import adoucir, mpl_style
 from gui_widgets import (
     BarMeter,
     BarreRepartition,
@@ -26,7 +24,6 @@ from gui_widgets import (
     Jauge,
     KpiCard,
     MiniBarres,
-    MplCanvas,
     SectionTitle,
     police_tabulaire,
 )
@@ -34,7 +31,6 @@ from views._base import BaseView
 from views._helpers import (
     ESPACE,
     amortissement,
-    chiffres_sur_barres,
     filter_period,
     fin_du_contrat,
     fmt_date_fr,
@@ -44,7 +40,6 @@ from views._helpers import (
     fmt_prix_kwh,
     fraicheur_donnees,
     journees_de_production,
-    label_mois_fr,
     libelle_periode,
     notes_donnees,
     periode_precedente,
@@ -270,12 +265,11 @@ class DashboardView(BaseView):
             self.layout_inner.addWidget(self._carte_remarques(notes))
 
         # Etape 2 (groupe B de l'audit) : ou en est le remboursement de
-        # l'installation, puis la production au fil des jours, a la place de
-        # deux graphiques hebdomadaires peu parlants (flux et bilan).
+        # l'installation. La carte « Production jour par jour » qui suivait
+        # redisait les petites barres du haut : retiree le 21-11-2026.
         remboursement = self._carte_remboursement()
         if remboursement is not None:
             self.layout_inner.addWidget(remboursement)
-        self.layout_inner.addWidget(self._carte_production_jours(df))
         self.layout_inner.addStretch(1)
 
     # ------------------------------------------------------------------
@@ -345,13 +339,23 @@ class DashboardView(BaseView):
             "font-size: 32px; font-weight: 700;")
         v.addWidget(valeur)
         v.addWidget(MiniBarres(self._allure_production(df), CC["production"]))
+        # Le meilleur jour (ou semaine, ou mois) sous les petites barres : il
+        # avait sa propre carte en bas de page, retiree le 21-11-2026 pour
+        # alleger le tableau de bord (choix de l'auteur).
+        record = self._meilleur_pas(df)
+        if record:
+            lbl = QLabel(f"🏆 {record}")
+            lbl.setStyleSheet(
+                f"color: {self.theme['text_secondary']}; font-size: 12px; "
+                "background: transparent;")
+            v.addWidget(lbl)
         return card
 
     @staticmethod
     def _pas_production(df: pd.DataFrame) -> str:
         """Jour par jour sur un mois (ou deux), semaine par semaine sur une
         annee, mois par mois au-dela. Une seule regle pour la mini-courbe et
-        la carte « production au fil des jours » : elle etait recopiee."""
+        son meilleur jour (ou semaine, ou mois)."""
         jours = len(df)
         return "D" if jours <= 62 else ("W" if jours <= 400 else "MS")
 
@@ -699,84 +703,33 @@ class DashboardView(BaseView):
         v.addWidget(note)
         return card
 
-    # (frequence, titre, nom du record, format des dates) selon la duree.
+    # (nom du record, format des dates) selon le pas des petites barres.
     PAS_PRODUCTION = {
-        "D": ("jour par jour", "Meilleur jour", "%d/%m"),
-        "W": ("semaine par semaine", "Meilleure semaine, celle du", "%d/%m"),
-        "MS": ("mois par mois", "Meilleur mois", "%m/%Y"),
+        "D": ("Meilleur jour", "%d/%m"),
+        "W": ("Meilleure semaine, celle du", "%d/%m"),
+        "MS": ("Meilleur mois", "%m/%Y"),
     }
 
-    def _carte_production_jours(self, df: pd.DataFrame) -> QFrame:
-        """La production au fil de la periode, le meilleur jour (ou semaine,
-        ou mois) en couleur pleine et chiffre, les autres adoucis."""
+    def _meilleur_pas(self, df: pd.DataFrame) -> str | None:
+        """« Meilleur jour 03/09 : 25,8 kWh » (ou semaine, ou mois, au pas
+        des petites barres). Semaines et mois incomplets (debut des releves,
+        periode en cours) ne comptent jamais (audit du 04/10/2026). None
+        s'il n'y a rien a citer."""
         freq = self._pas_production(df)
-        titre, nom_record, fmt_date = self.PAS_PRODUCTION[freq]
+        nom_record, fmt_date = self.PAS_PRODUCTION[freq]
         serie = df["production_kwh"].resample(freq).sum()
         if freq == "W":
             # pandas date une semaine de son dimanche : on la date du lundi.
             serie.index = serie.index - pd.Timedelta(days=6)
-
-        # Titre dans le bandeau de la carte, comme dans Pecule (29/09/2026) ;
-        # le record du meilleur jour, juste dessous, a droite.
-        card = Card(titre=f"Production {titre}")
-        v = card.corps
-        v.setContentsMargins(16, 8, 16, 14)
-        tete = QHBoxLayout()
-        tete.addStretch(1)
         valeurs = serie.values
-        # Semaines et mois incomplets (debut des releves, periode en cours) :
-        # traces hachures, et jamais « meilleur » (audit du 04/10/2026).
         incomplets = self._pas_incomplets(df, serie, freq)
         candidats = [i for i in range(len(valeurs))
                      if not incomplets[i] and valeurs[i] > 0]
-        meilleur = (max(candidats, key=lambda i: valeurs[i])
-                    if candidats else None)
-        if meilleur is not None:
-            record = QLabel(
-                f"🏆 {nom_record} {serie.index[meilleur].strftime(fmt_date)} : "
+        if not candidats:
+            return None
+        meilleur = max(candidats, key=lambda i: valeurs[i])
+        return (f"{nom_record} {serie.index[meilleur].strftime(fmt_date)} : "
                 f"{fmt_kwh(valeurs[meilleur])}")
-            record.setStyleSheet(
-                f"color: {self.theme['text_secondary']}; font-size: 12px; "
-                "background: transparent;")
-            tete.addWidget(record, alignment=Qt.AlignTop)
-        v.addLayout(tete)
-
-        canvas = MplCanvas(width=8, height=3.0, dpi=100)
-        canvas.setMinimumHeight(270)
-        canvas.apply_theme(mpl_style(self.theme))
-        ax = canvas.fig.add_subplot(111)
-        x = np.arange(len(serie.index))
-        # La teinte pale du theme : sable en sombre, pastel en clair.
-        adoucie = adoucir(CC["production"])
-        couleurs = [CC["production"] if i == meilleur else adoucie
-                    for i in range(len(x))]
-        barres = ax.bar(x, valeurs, 0.7, color=couleurs)
-        for i, barre in enumerate(barres):
-            if incomplets[i]:
-                barre.set_facecolor(mcolors.to_rgba(CC["production"], 0.18))
-                barre.set_hatch("///")
-                barre.set_edgecolor(CC["production"])
-        # Chaque barre porte son chiffre (demande du 15/09/2026) ; celui du
-        # meilleur jour reste mis en valeur, en gras.
-        textes = chiffres_sur_barres(ax, [barres],
-                                     decimales=1 if freq == "D" else 0)
-        if meilleur is not None:
-            textes[0][meilleur].set_fontweight("bold")
-        if freq == "D" and serie.index.to_period("M").nunique() == 1:
-            self._jours_du_mois(ax, serie.index)
-        else:
-            self._etiquettes_x(ax, serie.index, fmt_date)
-        ax.set_ylabel("kWh")
-        canvas.fig.tight_layout()
-        v.addWidget(canvas)
-        if any(incomplets):
-            unite = "mois" if freq == "MS" else "semaines"
-            note = QLabel(f"Hachurés : {unite} incomplets (début des "
-                          "relevés, période en cours).")
-            note.setObjectName("SectionSub")
-            note.setWordWrap(True)
-            v.addWidget(note)
-        return card
 
     def _couleur_montant(self, montant: float) -> str | None:
         """Vert positif, rouge negatif, encre pour zero : « 0,00 » ne prend
@@ -799,26 +752,3 @@ class DashboardView(BaseView):
                        if freq == "MS" else 7)
             resultat.append(int(nombre) < attendu)
         return resultat
-
-    @staticmethod
-    def _jours_du_mois(ax, index) -> None:
-        """Un seul mois : le numero du jour sous chaque barre, a plat, et le
-        mois une fois sous l'axe. Charte (29/09/2026) : raccourcir avant de
-        tourner ; « 01/09 » penche a 45°, un jour sur deux, se lisait mal."""
-        x = np.arange(len(index))
-        ax.set_xticks(x)
-        ax.set_xticklabels([str(d.day) for d in index], rotation=0,
-                           fontsize=9)
-        ax.set_xlabel(label_mois_fr(index[0].to_period("M")))
-
-    @staticmethod
-    def _etiquettes_x(ax, index, fmt_date: str) -> None:
-        """Etiquettes de l'axe des x, espacees pour rester lisibles."""
-        x = np.arange(len(index))
-        # Au-dela de 18 graduations les libelles se chevauchent : on n'en
-        # garde qu'une sur deux (ou trois), les barres restent toutes la.
-        pas = 1 if len(index) <= 18 else (2 if len(index) <= 36 else 3)
-        ax.set_xticks(x[::pas])
-        ax.set_xticklabels([d.strftime(fmt_date) for d in index[::pas]],
-                           rotation=45, ha="right")
-
