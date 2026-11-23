@@ -38,6 +38,8 @@ rem  --windowed        : pas de console noire derriere l'application.
 rem  --onedir          : demarrage rapide. En --onefile, les ~300 Mo de
 rem                      PySide6 + matplotlib + pandas seraient decompresses
 rem                      a CHAQUE lancement.
+rem  --add-data        : le portrait de la fenetre A propos de l'auteur (sinon
+rem                      la fenetre s'ouvre sans image dans l'exe installe).
 rem  run.py            : le lanceur avec ecran d'attente, pas app_desktop.py.
 rem  --exclude-module  : tkinter et PyQt ne servent pas (matplotlib tourne en
 rem                      QtAgg, voir gui_widgets.py) mais seraient embarques
@@ -46,6 +48,7 @@ rem --------------------------------------------------------------------------
 "%PYTHON%" -m PyInstaller --noconfirm --onedir --windowed ^
   --name "pv-dashboard" ^
   --icon "pv-dashboard.ico" ^
+  --add-data "%~dp0auteur.png;." ^
   --exclude-module tkinter ^
   --exclude-module PyQt5 ^
   --exclude-module PyQt6 ^
