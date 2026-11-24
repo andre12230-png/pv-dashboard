@@ -296,3 +296,26 @@ def test_avec_recalages_fermer_sans_changer_ne_demande_rien(monkeypatch):
                         lambda *a: questions.append(a[1]) or QMessageBox.Cancel)
     fenetre2.reject()
     assert questions == ["Réglages non enregistrés"]
+
+
+# La vraie touche Échap et la croix de la fenêtre (pas seulement reject()
+# appelé à la main) posent bien la question et ne perdent rien.
+
+@pytest.mark.parametrize("fermeture", ["echap", "croix"])
+def test_vraie_touche_echap_et_croix_gardent_les_modifications(
+        reglages, fermeture):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QMessageBox
+    fenetre, enregistrees, questions, reponse = reglages
+    fenetre.show()
+    fenetre.nom.setText("Fournisseur fictif")
+    reponse["bouton"] = QMessageBox.Cancel
+    if fermeture == "echap":
+        QTest.keyClick(fenetre.nom, Qt.Key_Escape)   # touche sans accent
+    else:
+        fenetre.close()                            # même chemin que la croix
+    assert questions == ["Réglages non enregistrés"]
+    assert fenetre.isVisible() and enregistrees == []
+    assert fenetre.nom.text() == "Fournisseur fictif"
+    fenetre.hide()
