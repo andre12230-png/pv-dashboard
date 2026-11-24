@@ -114,6 +114,34 @@ def _log_traceback() -> None:
         pass
 
 
+def _cache_matplotlib_durable() -> None:
+    """Dans l'exe, range le cache de matplotlib dans un dossier qui reste.
+
+    PyInstaller (crochet pyi_rth_mplconfig) le met dans un dossier temporaire
+    efface a la fermeture : matplotlib refaisait alors, a chaque lancement, la
+    liste des polices de Windows, soit une seconde perdue (diagnostic du
+    24-11-2026). Le dossier choisi, %LOCALAPPDATA%\\pv-dashboard-cache\\
+    matplotlib, ne contient que ce cache, jamais de donnees : il est distinct
+    du dossier de donnees de repli (%LOCALAPPDATA%\\pv-dashboard).
+
+    A appeler AVANT d'importer matplotlib (donc app_desktop). Lance depuis le
+    code, rien ne change : matplotlib garde deja son cache. Si le dossier ne
+    peut pas etre cree, on garde le dossier temporaire : l'application
+    demarre comme avant, un peu plus lentement.
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    racine = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
+    if not racine:
+        return
+    dossier = Path(racine) / "pv-dashboard-cache" / "matplotlib"
+    try:
+        dossier.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return
+    os.environ["MPLCONFIGDIR"] = str(dossier)
+
+
 def prendre_le_verrou(chemin: str | None = None) -> QLockFile | None:
     """Verrou d'instance unique : rend le QLockFile, ou None s'il est pris.
 
@@ -173,6 +201,7 @@ def main() -> int:
     _message(splash, app, "Chargement des bibliothèques…", t)
 
     # Imports lourds (pandas, matplotlib, vues) APRES l'affichage du splash.
+    _cache_matplotlib_durable()        # avant matplotlib, charge ci-dessous
     try:
         import app_desktop
         app_desktop.configure_application(app)
@@ -197,8 +226,12 @@ def main() -> int:
         )
         return 1
 
-    splash.finish(win)
+    # La fenetre d'abord, PUIS la fermeture de l'ecran d'attente : finish()
+    # attend que la fenetre soit affichee. Appele avant show(), il attendait
+    # en vain une seconde entiere a chaque lancement (diagnostic du
+    # 24-11-2026).
     win.show()
+    splash.finish(win)
     # Apres le splash : affiche avant, le message passerait sous lui.
     app_desktop.annoncer_premier_lancement(win)
     app_desktop.annoncer_recalages_a_verifier(win)
