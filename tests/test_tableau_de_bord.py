@@ -613,6 +613,24 @@ def test_sur_plusieurs_annees_le_meilleur_mois_ignore_les_mois_incomplets(qapp):
     assert "04/2024" not in textes
 
 
+def test_un_mois_avec_des_jours_sans_releve_n_est_pas_le_meilleur_mois(qapp):
+    """Analyse critique du 25/11/2026 : le chargement met 0 kWh dans une case
+    vide et la marque « production_absente ». Le tableau de bord comptait
+    pourtant ces jours comme releves : un mois troue pouvait etre cite comme
+    record. Juillet a ici 10 jours sans releve, mais ses 21 autres jours
+    produisent le double : il ne doit pas etre le « Meilleur mois »."""
+    jours = pd.date_range("2024-01-01", "2025-12-31", freq="D")
+    df = pd.DataFrame({"production_kwh": 10.0, "production_absente": 0.0},
+                      index=jours)
+    juillet = (df.index >= "2025-07-01") & (df.index <= "2025-07-31")
+    df.loc[juillet, "production_kwh"] = 20.0
+    trous = (df.index >= "2025-07-10") & (df.index <= "2025-07-19")
+    df.loc[trous, ["production_kwh", "production_absente"]] = [0.0, 1.0]
+    textes = _textes_tuile(_vue(df), df)
+    assert "Meilleur mois" in textes
+    assert "07/2025" not in textes
+
+
 def test_le_tableau_de_bord_n_a_plus_la_carte_production_jour_par_jour():
     from views.dashboard import DashboardView
     assert not hasattr(DashboardView, "_carte_production_jours")

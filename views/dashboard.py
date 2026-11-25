@@ -742,10 +742,17 @@ class DashboardView(BaseView):
     def _pas_incomplets(df: pd.DataFrame, serie: pd.Series,
                         freq: str) -> list[bool]:
         """Pour chaque barre, vrai si sa semaine ou son mois n'a pas un
-        releve chaque jour. Le jour par jour n'a rien d'incomplet."""
+        releve chaque jour. Le jour par jour n'a rien d'incomplet.
+        Un jour sans releve a 0 kWh dans « production_kwh » (le chargement
+        remplit les cases vides) : seule la marque « production_absente »
+        le distingue d'un vrai releve. Sans cette marque (donnees d'avant),
+        on compte les cases remplies, comme avant (analyse du 25/11/2026)."""
         if freq == "D":
             return [False] * len(serie)
-        jours = df["production_kwh"].resample(freq).count()
+        releve = df["production_kwh"].notna()
+        if "production_absente" in df.columns:
+            releve &= df["production_absente"] == 0
+        jours = releve.resample(freq).sum()
         resultat = []
         for debut, nombre in zip(serie.index, jours.values, strict=True):
             attendu = (pd.Period(debut, freq="M").days_in_month
