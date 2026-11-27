@@ -116,7 +116,12 @@ class SettingsView(BaseView):
         # Une ligne par periode de prix Octopus : les tarifs changent en cours
         # de contrat (revalorisation du 01/08/2026), l'ecran les montre tous.
         octopus_rows = []
+        # La periode en cours s'ecrit plus grand (27/11/2026) : c'est le prix
+        # qu'on paie aujourd'hui, on le cherche en premier.
+        octopus_en_avant = set()
         for p in reversed(calc.periodes_octopus(octopus)):
+            if not p.get("fin"):
+                octopus_en_avant.add(len(octopus_rows))
             libelle = (du_au(p["debut"], p["fin"]).capitalize() if p.get("fin")
                        else f"Depuis le {fmt_date_fr(p['debut'])}, en cours")
             octopus_rows.append((libelle, (
@@ -141,7 +146,7 @@ class SettingsView(BaseView):
                 bleu_abo_rows + bleu_rows))
         cards2.append(self._kv_card(
             f"Heures pleines / creuses (depuis le {bascule:%d/%m/%Y})",
-            octopus_rows))
+            octopus_rows, en_avant=octopus_en_avant))
         self.layout_inner.addLayout(grid_row(cards2))
 
         self.layout_inner.addWidget(self._carte_recalages())
@@ -211,13 +216,17 @@ class SettingsView(BaseView):
             "Recalages sur factures", lignes,
             sous_titre="Déclarés dans le fichier config-local.yaml")
 
-    def _kv_card(self, title: str, kvs, sous_titre: str = "") -> QFrame:
+    def _kv_card(self, title: str, kvs, sous_titre: str = "",
+                 en_avant=()) -> QFrame:
         """Une carte « libelle : valeur », en liste simple.
 
         Chaque ligne etait enfermee dans de petits cadres gris (un QWidget
         par ligne, qui prenait le fond de la page) : l'ecran faisait
         brouillon (audit du 14/09/2026). Desormais, des lignes separees par
         un simple filet.
+
+        en_avant : les numeros (a partir de 0) des lignes ecrites plus grand,
+        14 px au lieu de 12 (la periode de prix en cours, 27/11/2026).
         """
         # Titre dans le bandeau de la carte, comme les autres (30/09/2026).
         card = Card(titre=title, sous_titre=sous_titre)
@@ -234,13 +243,15 @@ class SettingsView(BaseView):
             row = QHBoxLayout()
             row.setContentsMargins(0, 7, 0, 7)
             row.setSpacing(12)
+            taille = 14 if i in en_avant else 12
             k_l = QLabel(k)
             k_l.setStyleSheet(
-                f"color: {self.theme['text_secondary']}; font-size: 12px;")
+                f"color: {self.theme['text_secondary']}; "
+                f"font-size: {taille}px;")
             v_l = QLabel(val)
             v_l.setStyleSheet(
                 f"color: {self.theme['text_primary']}; font-weight: 600; "
-                "font-size: 12px;")
+                f"font-size: {taille}px;")
             v_l.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             row.addWidget(k_l, stretch=1)
             row.addWidget(v_l)

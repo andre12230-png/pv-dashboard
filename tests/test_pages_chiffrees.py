@@ -128,6 +128,30 @@ def test_parametres_reprennent_la_configuration(win):
     assert "en cours" in textes                      # periode de prix ouverte
 
 
+def _taille_police(lbl: QLabel) -> int:
+    """La taille en px lue dans la feuille de style du libelle."""
+    trouve = re.search(r"font-size:\s*(\d+)px", lbl.styleSheet())
+    return int(trouve.group(1)) if trouve else 0
+
+
+def test_parametres_periode_en_cours_en_plus_grand(win):
+    """Demande du 27/11/2026 : dans la carte des heures pleines / creuses, la
+    periode de prix en cours se lit en premier, ecrite plus grand que les
+    autres lignes (libelle et valeur)."""
+    win._switch_view("settings")
+    labels = win.views["settings"].findChildren(QLabel)
+    en_cours = next(lbl for lbl in labels
+                    if lbl.text().endswith(", en cours"))
+    plages = next(lbl for lbl in labels
+                  if lbl.text() == "Plages d'heures creuses")
+    # La valeur de la periode en cours : le libelle voisin dans la meme ligne.
+    voisins = [lbl for lbl in labels if lbl.parent() is en_cours.parent()]
+    valeur = voisins[voisins.index(en_cours) + 1]
+    assert valeur.text().startswith("abonnement ")
+    assert _taille_police(en_cours) > _taille_police(plages)
+    assert _taille_police(valeur) > _taille_police(plages)
+
+
 def test_plus_de_vs_sur_les_pages_chiffrees(win):
     """Relecture du 29/09/2026 : « vs » est un anglicisme. Sur des pages
     remplies de chiffres (les tuiles « VS EDF BASE » de la page fournisseur
