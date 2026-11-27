@@ -823,6 +823,10 @@ journée précise ».
   compte de l'inclinaison et de l'orientation des panneaux, qu'aucune formule
   ne connaît. Une production sous 70 % de l'attendu s'écrit en rouge dans les
   Relevés journaliers.
+- **Soleil du mois** (tableau de bord, sous les deux tuiles du haut) : le jour
+  le plus ensoleillé de la période, les heures de soleil, le nombre de beaux
+  jours, nuageux et couverts, et la production face à l'attendue (vert à
+  partir de 90 %, rouge sous 75 %).
 
 Données d'ensoleillement : [Open-Meteo.com](https://open-meteo.com), licence
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

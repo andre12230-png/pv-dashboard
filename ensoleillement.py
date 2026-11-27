@@ -456,6 +456,58 @@ def enrichir(df: pd.DataFrame, releves_path: str | None,
     return df
 
 
+def bilan_soleil(df: pd.DataFrame) -> dict | None:
+    """Le soleil d'une periode, pour le tableau de bord (demande du
+    27/11/2026 : « l'ensoleillement maxi ce mois-ci »).
+
+    None tant que l'ensoleillement n'est pas recupere. Sinon :
+      - jour_max, heures_max, irr_max, prod_max (None si non saisie) : le
+        jour le plus ensoleille (le plus d'heures, puis le plus de soleil
+        recu) ;
+      - heures : total des heures de soleil ;
+      - jours : {« soleil » : n, « nuageux » : n, « couvert » : n} ;
+      - production, attendu : sur les jours qui ont l'une ET l'autre
+        (None s'il n'y en a aucun)."""
+    if ("irradiation_kwh_m2" not in df.columns
+            or not df["irradiation_kwh_m2"].notna().any()):
+        return None
+    connus = df[df["irradiation_kwh_m2"].notna()]
+    heures = connus["soleil_h"] if "soleil_h" in connus.columns else None
+    cle = pd.DataFrame({
+        "h": heures.fillna(-1) if heures is not None else -1,
+        "i": connus["irradiation_kwh_m2"]}, index=connus.index)
+    jour = cle.sort_values(["h", "i"], ascending=False).index[0]
+    ligne = connus.loc[jour]
+    absente = (connus["production_absente"].astype(bool)
+               if "production_absente" in connus.columns
+               else pd.Series(False, index=connus.index))
+    prod_max = (None if bool(absente.loc[jour])
+                else float(ligne["production_kwh"]))
+    comptes = {code: 0 for code in TEMPS}
+    if "temps" in connus.columns:
+        for code in connus["temps"]:
+            if code in comptes:
+                comptes[code] += 1
+    production = attendu = None
+    if "attendu_kwh" in connus.columns:
+        avec = connus["attendu_kwh"].notna() & ~absente
+        if avec.any():
+            production = float(connus.loc[avec, "production_kwh"].sum())
+            attendu = float(connus.loc[avec, "attendu_kwh"].sum())
+    h = ligne.get("soleil_h") if "soleil_h" in connus.columns else None
+    return {
+        "jour_max": pd.Timestamp(jour),
+        "heures_max": None if h is None or pd.isna(h) else float(h),
+        "irr_max": float(ligne["irradiation_kwh_m2"]),
+        "prod_max": prod_max,
+        "heures": (float(heures.sum()) if heures is not None
+                   and heures.notna().any() else None),
+        "jours": comptes,
+        "production": production,
+        "attendu": attendu,
+    }
+
+
 # En dessous de 70 % de l'attendu, et pour au moins 1 kWh attendu (les
 # jours tres sombres sont trop incertains), la production est signalee.
 SEUIL_ALERTE = 0.70

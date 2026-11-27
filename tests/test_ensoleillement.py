@@ -450,3 +450,67 @@ def test_la_saisie_montre_l_ensoleillement_sans_l_enregistrer(qapp, tmp_path):
     vue._enregistrer()
     assert "2,5" not in chemin.read_text(encoding="utf-8")
     vue.deleteLater()
+
+
+# ---------- tableau de bord : le soleil du mois (27/11/2026) ----------
+
+def test_bilan_soleil_du_mois():
+    df = _df_avec_soleil()
+    bilan = ens.bilan_soleil(df)
+    assert bilan["jour_max"] == pd.Timestamp("2026-09-01")
+    assert bilan["heures_max"] == 10.0 and bilan["prod_max"] == 12.0
+    assert bilan["heures"] == 11.5
+    assert bilan["jours"] == {"soleil": 1, "nuageux": 0, "couvert": 1}
+    assert bilan["production"] == 15.0 and bilan["attendu"] == 15.0
+
+
+def test_bilan_soleil_sans_production_saisie():
+    df = _df_avec_soleil()
+    df["production_absente"] = True
+    bilan = ens.bilan_soleil(df)
+    assert bilan["prod_max"] is None
+    assert bilan["production"] is None and bilan["attendu"] is None
+
+
+def test_bilan_soleil_sans_ensoleillement():
+    df = _df_avec_soleil().drop(columns=["irradiation_kwh_m2"])
+    assert ens.bilan_soleil(df) is None
+
+
+def test_le_tableau_de_bord_montre_le_soleil_du_mois(qapp, tmp_path):
+    import shutil
+
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QLabel
+
+    import app_desktop
+    from demo_releves import ecrire_releves_demo
+    shutil.copy2(RACINE / "config.yaml", tmp_path / "config.yaml")
+    ecrire_releves_demo(tmp_path / "Releves-pv.csv",
+                        fin=date(2026, 11, 26))
+    ens.ecrire_fichier(str(tmp_path / ens.NOM_FICHIER), {
+        d.strftime("%Y-%m-%d"): (2.0, 9.0 if d.day == 12 else 4.0)
+        for d in pd.date_range("2024-01-01", "2026-11-26")})
+    avant = (app_desktop.BASE_DIR, app_desktop.CONFIG_PATH,
+             app_desktop.CONFIG_LOCAL_PATH)
+    app_desktop.BASE_DIR = tmp_path
+    app_desktop.CONFIG_PATH = tmp_path / "config.yaml"
+    app_desktop.CONFIG_LOCAL_PATH = tmp_path / "config-local.yaml"
+    try:
+        data = app_desktop.build_dataset(app_desktop.load_config())
+        win = app_desktop.MainWindow(
+            data, settings=QSettings(str(tmp_path / "s.ini"),
+                                     QSettings.Format.IniFormat))
+        win._appliquer_periode("month-2026-11")
+        win._switch_view("dashboard")
+        textes = [lab.text() for lab in
+                  win.views["dashboard"].findChildren(QLabel)]
+        assert "SOLEIL DU MOIS" in [t.upper() for t in textes]
+        assert any("Jour le plus ensoleillé" in t and "12/11" in t
+                   for t in textes)
+        assert any("attendus avec ce soleil" in t for t in textes)
+        from conftest import detruire
+        detruire(win)
+    finally:
+        (app_desktop.BASE_DIR, app_desktop.CONFIG_PATH,
+         app_desktop.CONFIG_LOCAL_PATH) = avant

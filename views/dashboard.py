@@ -146,6 +146,13 @@ class DashboardView(BaseView):
         haut.addWidget(self._carte_production(df, period, prod), stretch=3)
         self.layout_inner.addLayout(haut)
 
+        # Le soleil de la periode : le jour le plus ensoleille, et ce que
+        # les panneaux en ont fait (demande du 27/11/2026). Absente tant que
+        # l'ensoleillement n'est pas recupere.
+        soleil = self._carte_soleil(df, period)
+        if soleil is not None:
+            self.layout_inner.addWidget(soleil)
+
         # 2) Ou va le soleil, d'ou vient l'electricite : deux barres qui se
         # lisent sans calcul. La part du soutirage qui part dans la voiture
         # reste dite : sans elle, on compare une consommation « maison +
@@ -762,6 +769,89 @@ class DashboardView(BaseView):
             note.setWordWrap(True)
             v.addWidget(note)
         return card
+
+    _JOURS_SEMAINE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi",
+                      "samedi", "dimanche"]
+
+    def _carte_soleil(self, df: pd.DataFrame, period: str) -> QFrame | None:
+        """« Soleil du mois » : le jour le plus ensoleille, les heures de
+        soleil, les beaux jours, et la production face a l'attendu."""
+        bilan = ens.bilan_soleil(df)
+        if bilan is None:
+            return None
+        titre = ("Soleil du mois" if period.startswith("month-")
+                 else "Soleil de la période")
+        card = Card(titre=titre)
+        v = card.corps
+        v.setSpacing(6)
+
+        jour = bilan["jour_max"]
+        nom_jour = f"{self._JOURS_SEMAINE[jour.weekday()]} {jour:%d/%m}"
+        if bilan["heures_max"] is not None:
+            detail = f"{round(bilan['heures_max'])}{ESPACE}h de soleil"
+        else:
+            detail = (f"{bilan['irr_max']:.1f}".replace(".", ",")
+                      + f"{ESPACE}kWh/m² reçus")
+        if bilan["prod_max"] is not None:
+            detail += f", {fmt_kwh(bilan['prod_max'])} produits"
+        record = QLabel(f"☀️ Jour le plus ensoleillé : <b>{nom_jour}</b>, "
+                        f"{detail}")
+        record.setTextFormat(Qt.RichText)
+        record.setStyleSheet(
+            f"color: {self.theme['text_primary']}; font-size: 15px;"
+            " background: transparent;")
+        record.setWordWrap(True)
+        v.addWidget(record)
+
+        n = bilan["jours"]
+        morceaux = []
+        if bilan["heures"] is not None:
+            morceaux.append(f"{round(bilan['heures'])}{ESPACE}h de soleil "
+                            "en tout")
+        repartition = [f"{n[code]} {self._mot_jours(code, n[code])}"
+                       for code in ("soleil", "nuageux", "couvert")
+                       if n[code]]
+        if repartition:
+            morceaux.append(", ".join(repartition))
+        if morceaux:
+            ligne = QLabel(" · ".join(morceaux))
+            ligne.setObjectName("SectionSub")
+            ligne.setWordWrap(True)
+            v.addWidget(ligne)
+
+        if bilan["attendu"]:
+            part = bilan["production"] / bilan["attendu"]
+            couleur = (self.theme["credit"] if part >= 0.9
+                       else self.theme["debit"] if part < 0.75
+                       else self.theme["text_primary"])
+            verdict = ("vos panneaux ont bien travaillé" if part >= 0.9
+                       else "nettement moins que ce que le soleil "
+                            "permettait : jetez un œil aux panneaux"
+                       if part < 0.75 else "un peu en dessous")
+            phrase = QLabel(
+                f"Production : <b>{fmt_kwh(bilan['production'])}</b> pour "
+                f"{fmt_kwh(bilan['attendu'])} attendus avec ce soleil "
+                f"(<span style='color:{couleur}'><b>{part * 100:.0f}"
+                f"{ESPACE}%</b></span>) : {verdict}.")
+            phrase.setTextFormat(Qt.RichText)
+            phrase.setWordWrap(True)
+            phrase.setStyleSheet("background: transparent;")
+            v.addWidget(phrase)
+        else:
+            manque = QLabel("Production attendue : importez votre production "
+                            "pour la comparer au soleil reçu.")
+            manque.setObjectName("SectionSub")
+            manque.setWordWrap(True)
+            v.addWidget(manque)
+        return card
+
+    @staticmethod
+    def _mot_jours(code: str, n: int) -> str:
+        icone, _ = ens.TEMPS[code]
+        mots = {"soleil": ("beau jour", "beaux jours"),
+                "nuageux": ("jour nuageux", "jours nuageux"),
+                "couvert": ("jour couvert", "jours couverts")}[code]
+        return f"{mots[0] if n == 1 else mots[1]} {icone}"
 
     def _courbe_soleil(self, ax, df: pd.DataFrame, freq: str,
                        index) -> bool:

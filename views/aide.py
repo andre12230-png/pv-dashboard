@@ -373,6 +373,9 @@ jours, et tient donc compte de l'inclinaison et de l'orientation de vos
 panneaux. Une production nettement en dessous (moins de 70\xa0%) s'écrit en
 rouge : panneaux sales, onduleur en défaut ou ombre. Sur le graphique de
 production du tableau de bord, elle forme la ligne au-dessus des barres.</p>
+<p>Le tableau de bord résume aussi le <b>soleil du mois</b> (ou de la période
+choisie) : le jour le plus ensoleillé, les heures de soleil, le nombre de
+beaux jours, et votre production face à l'attendue.</p>
 <p>Les valeurs viennent d'Open-Meteo.com, gratuit et sans compte (licence
 CC BY 4.0). Seule la position de l'installation est envoyée, et seulement à
 votre clic. Elles sont rangées dans <code>Ensoleillement.csv</code>, à côté
