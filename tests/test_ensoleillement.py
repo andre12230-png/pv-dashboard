@@ -263,31 +263,55 @@ def _df_avec_soleil():
         "bilan_jour_eur": -0.5,
         "irradiation_kwh_m2": [5.0, 1.0, float("nan")],
         "soleil_h": [10.0, 1.5, float("nan")],
+        "temps": ["soleil", "couvert", None],
+        "attendu_kwh": [12.5, 2.5, float("nan")],
     }, index=jours)
     return df
 
 
-def test_les_releves_journaliers_montrent_soleil_et_rendement(qapp):
+def _vue_releves(df):
     from PySide6.QtWidgets import QTableWidget
 
     from gui_theme import LIGHT
     from views.transactions import TransactionsView
-    df = _df_avec_soleil()
     data = SimpleNamespace(df=df, start_oa=None, a_l_ensoleillement=True,
                            puissance_kwc=3.0)
     vue = TransactionsView(data, LIGHT)
     vue.refresh("all")
     table, totaux = vue.findChildren(QTableWidget)[:2]
+    lignes = {table.item(r, 0).text(): [table.item(r, c).text()
+                                        for c in (1, 2, 3)]
+              for r in range(table.rowCount())}
+    return vue, table, totaux, lignes
+
+
+def test_les_releves_journaliers_parlent_en_clair(qapp):
+    """Essai du 27/11/2026 : les kWh/m2 et le % « ne parlent pas ».
+    Production attendue en kWh et temps en clair a la place."""
+    vue, table, totaux, lignes = _vue_releves(_df_avec_soleil())
     entetes = [table.horizontalHeaderItem(c).text()
                for c in range(table.columnCount())]
-    assert entetes[2:4] == ["Ensoleillement\n(kWh/m²)", "Rendement\n(%)"]
-    lignes = {table.item(r, 0).text(): [table.item(r, c).text()
-                                        for c in (2, 3)]
-              for r in range(table.rowCount())}
-    assert lignes["01/09/2026"] == ["5,0", "80"]     # 12 / (3 x 5)
-    assert lignes["03/09/2026"] == ["—", "—"]
-    # Total : 6 kWh/m2 sur les jours connus, (12 + 3) / (3 x 6) = 83 %.
-    assert [totaux.item(0, c).text() for c in (2, 3)] == ["6", "83"]
+    assert entetes[1:4] == ["Production\n(kWh)",
+                            "Production\nattendue (kWh)", "Temps"]
+    assert not any("kWh/m²" in e or "%" in e for e in entetes)
+    assert lignes["01/09/2026"] == ["12,0", "12,5", "☀️ Beau soleil, 10\xa0h"]
+    assert lignes["02/09/2026"] == ["3,0", "2,5", "☁️ Couvert, 2\xa0h"]
+    assert lignes["03/09/2026"][1:] == ["—", "—"]
+    assert [totaux.item(0, c).text() for c in (2, 3)] == [
+        "15,0", "12\xa0h de soleil"]
+    vue.deleteLater()
+
+
+def test_une_production_sous_l_attendu_s_ecrit_en_rouge(qapp):
+    from PySide6.QtGui import QColor
+
+    from gui_theme import LIGHT
+    df = _df_avec_soleil()
+    df.loc["2026-09-01", "production_kwh"] = 6.0     # 6 pour 12,5 attendus
+    vue, table, _, _ = _vue_releves(df)
+    rouges = {table.item(r, 0).text() for r in range(table.rowCount())
+              if table.item(r, 1).foreground().color() == QColor(LIGHT["debit"])}
+    assert rouges == {"01/09/2026"}
     vue.deleteLater()
 
 
@@ -296,37 +320,94 @@ def test_sans_ensoleillement_les_releves_restent_comme_avant(qapp):
 
     from gui_theme import LIGHT
     from views.transactions import TransactionsView
-    df = _df_avec_soleil().drop(columns=["irradiation_kwh_m2", "soleil_h"])
+    df = _df_avec_soleil().drop(columns=["irradiation_kwh_m2", "soleil_h",
+                                         "temps", "attendu_kwh"])
     vue = TransactionsView(SimpleNamespace(df=df, start_oa=None), LIGHT)
     vue.refresh("all")
     table = vue.findChildren(QTableWidget)[0]
     entetes = [table.horizontalHeaderItem(c).text()
                for c in range(table.columnCount())]
-    assert not any("Ensoleillement" in e for e in entetes)
+    assert not any("attendue" in e or e == "Temps" for e in entetes)
     vue.deleteLater()
 
 
-def test_sans_production_saisie_le_rendement_est_un_tiret(qapp):
-    """Essai du 27/11/2026 : des releves sans production affichaient 0 %,
-    comme une panne."""
-    from PySide6.QtWidgets import QTableWidget
-
-    from gui_theme import LIGHT
-    from views.transactions import TransactionsView
+def test_sans_production_saisie_l_attendu_est_un_tiret(qapp):
+    """Essai du 27/11/2026 : des releves sans production n'ont rien a
+    comparer."""
     df = _df_avec_soleil()
     df["production_absente"] = [False, True, False]
-    data = SimpleNamespace(df=df, start_oa=None, a_l_ensoleillement=True,
-                           puissance_kwc=3.0)
-    vue = TransactionsView(data, LIGHT)
-    vue.refresh("all")
-    table, totaux = vue.findChildren(QTableWidget)[:2]
-    lignes = {table.item(r, 0).text(): table.item(r, 3).text()
-              for r in range(table.rowCount())}
-    assert lignes["02/09/2026"] == "—"
-    assert lignes["01/09/2026"] == "80"
-    # Total : sur le seul jour qui a production et soleil.
-    assert totaux.item(0, 3).text() == "80"
+    vue, _, totaux, lignes = _vue_releves(df)
+    assert lignes["02/09/2026"][1] == "—"
+    assert lignes["01/09/2026"][1] == "12,5"
+    assert totaux.item(0, 2).text() == "12,5"
     vue.deleteLater()
+
+
+# ---------- temps et production attendue ----------
+
+def test_le_temps_se_juge_a_la_saison():
+    """2 kWh/m2 : beau soleil en decembre ; 1,5 : ciel couvert en juin."""
+    jours = pd.date_range("2024-01-01", "2025-12-31")
+    plus_beau = pd.Series(
+        [2.0 if j.month in (11, 12, 1) else 7.0 for j in jours], index=jours)
+    ref = ens.ciel_de_saison(plus_beau)
+    assert ens.temps_du_jour(2.0, ref[pd.Timestamp("2025-12-10")]) == "soleil"
+    assert ens.temps_du_jour(1.5, ref[pd.Timestamp("2025-06-15")]) == "couvert"
+    assert ens.temps_du_jour(3.5, ref[pd.Timestamp("2025-06-15")]) == "nuageux"
+    assert ens.temps_du_jour(float("nan"), 2.0) is None
+
+
+def test_le_temps_suit_les_heures_de_soleil_affichees():
+    """« Nuageux, 8 h » en novembre se lisait comme une erreur (essai du
+    27/11/2026) : les heures de soleil decident, l'irradiation a defaut."""
+    valeurs = {"2026-11-18": (2.07, 8.1), "2026-11-20": (1.62, 7.4),
+               "2026-11-23": (2.3, 9.0), "2026-11-16": (1.16, 0.0),
+               "2026-11-11": (1.31, 3.2), "2026-11-12": (0.4, None)}
+    codes = ens.codes_temps(valeurs)
+    assert codes["2026-11-20"] == "soleil"
+    assert codes["2026-11-16"] == "couvert"
+    assert codes["2026-11-11"] == "nuageux"
+    assert codes["2026-11-12"] == "couvert"      # 0,4 / 2,3 : irradiation
+
+
+def test_texte_du_temps():
+    assert ens.texte_temps("soleil", 8.6) == "☀️ Beau soleil, 9\xa0h"
+    assert ens.texte_temps("nuageux", None) == "⛅ Nuageux"
+    assert ens.texte_temps(None, 5) == "—"
+
+
+def test_l_attendu_suit_les_beaux_jours_de_l_installation():
+    """Des panneaux inclines produisent plus que la formule a plat : le
+    rendement vient de leurs propres beaux jours, pas d'une constante."""
+    jours = pd.date_range("2026-01-01", "2026-01-31")
+    df = pd.DataFrame({"production_kwh": 3.0 * 4.0 * 1.1,     # 110 %
+                       "irradiation_kwh_m2": 4.0, "soleil_h": 8.0},
+                      index=jours)
+    df.loc["2026-01-15", ["production_kwh", "irradiation_kwh_m2",
+                          "soleil_h"]] = [1.0, 1.0, 0.5]
+    sortie = ens.enrichir(df, None, 3.0)
+    assert sortie.loc["2026-01-15", "temps"] == "couvert"
+    assert sortie.loc["2026-01-10", "temps"] == "soleil"
+    assert sortie.loc["2026-01-10", "attendu_kwh"] == pytest.approx(13.2)
+    assert sortie.loc["2026-01-15", "attendu_kwh"] == pytest.approx(3.3)
+
+
+def test_sans_assez_de_beaux_jours_80_pour_cent():
+    jours = pd.date_range("2026-01-01", "2026-01-03")
+    df = pd.DataFrame({"production_kwh": 0.0, "irradiation_kwh_m2": 5.0,
+                       "soleil_h": 9.0, "production_absente": True},
+                      index=jours)
+    sortie = ens.enrichir(df, None, 3.0)
+    assert sortie["attendu_kwh"].tolist() == pytest.approx([12.0] * 3)
+
+
+def test_sous_l_attendu():
+    assert ens.sous_l_attendu({"production_kwh": 6, "attendu_kwh": 12.5})
+    assert not ens.sous_l_attendu({"production_kwh": 10, "attendu_kwh": 12.5})
+    # Jour tres sombre : trop incertain pour alerter.
+    assert not ens.sous_l_attendu({"production_kwh": 0.1, "attendu_kwh": 0.5})
+    assert not ens.sous_l_attendu({"production_kwh": 0, "attendu_kwh": 12,
+                                   "production_absente": True})
 
 
 def test_jours_sans_production(tmp_path):
@@ -358,12 +439,11 @@ def test_la_saisie_montre_l_ensoleillement_sans_l_enregistrer(qapp, tmp_path):
     vue.refresh("all")
     table = vue.findChildren(QTableWidget)[0]
     derniere = table.columnCount() - 1
-    assert table.horizontalHeaderItem(derniere).text() == \
-        "Ensoleillement\n(kWh/m²)"
+    assert table.horizontalHeaderItem(derniere).text() == "Temps"
     lignes = {table.item(r, 0).text(): table.item(r, derniere)
               for r in range(table.rowCount())}
     case = lignes["01/11/2026"]
-    assert case.text() == "2,5"
+    assert case.text() == "☀️ Beau soleil, 7\xa0h"
     assert not case.flags() & Qt.ItemIsEditable
     assert lignes["02/11/2026"].text() == ""
     # Enregistrer ne recopie pas l'ensoleillement dans les releves.

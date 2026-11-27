@@ -559,6 +559,10 @@ def build_dataset(cfg: dict) -> AppData:
     # du 27/11/2026 : des releves sans production affichaient 0 %).
     df["production_absente"] = pd.DatetimeIndex(df.index).normalize().isin(
         dl.jours_sans_production(str(releves_path)))
+    # En clair : le temps qu'il a fait, et ce que les panneaux auraient du
+    # produire avec ce soleil (ensoleillement.enrichir).
+    df = ens.enrichir(df, str(releves_path), float(
+        (cfg.get("installation") or {}).get("puissance_kwc") or 0))
 
     # Vente du surplus (avec prime), vente totale, ou pas de vente du tout.
     # La prime a l'autoconsommation ne va qu'a la vente du SURPLUS : en vente

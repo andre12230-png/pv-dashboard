@@ -748,9 +748,9 @@ class DashboardView(BaseView):
         v.addWidget(canvas)
         if avec_soleil:
             note = QLabel(
-                "Ligne : le soleil reçu (kWh/m², échelle de droite). Une "
-                "barre basse sous une ligne haute mérite un coup d'œil aux "
-                f"panneaux. {ens.ATTRIBUTION}.")
+                "Ligne : ce que vos panneaux auraient dû produire avec le "
+                "soleil du jour. Une barre nettement sous la ligne mérite un "
+                f"coup d'œil aux panneaux. {ens.ATTRIBUTION}.")
             note.setObjectName("SectionSub")
             note.setWordWrap(True)
             v.addWidget(note)
@@ -765,27 +765,28 @@ class DashboardView(BaseView):
 
     def _courbe_soleil(self, ax, df: pd.DataFrame, freq: str,
                        index) -> bool:
-        """Le soleil recu, en ligne sur une seconde echelle, au meme pas que
-        les barres. Rien (False) tant que l'ensoleillement n'est pas
-        recupere, ou s'il manque sur toute la periode."""
-        if ("irradiation_kwh_m2" not in df.columns
-                or not df["irradiation_kwh_m2"].notna().any()):
+        """La production attendue avec le soleil de chaque jour, en ligne
+        sur la meme echelle que les barres (kWh) : une barre nettement sous
+        la ligne merite un coup d'oeil. Rien (False) tant que
+        l'ensoleillement n'est pas recupere."""
+        if ("attendu_kwh" not in df.columns
+                or not df["attendu_kwh"].notna().any()):
             return False
+        attendu = df["attendu_kwh"]
+        if "production_absente" in df.columns:
+            attendu = attendu.where(~df["production_absente"].astype(bool))
         # min_count : un pas sans aucune valeur reste vide, pas a zero.
-        soleil = df["irradiation_kwh_m2"].resample(freq).sum(min_count=1)
+        attendu = attendu.resample(freq).sum(min_count=1)
         if freq == "W":
-            soleil.index = soleil.index - pd.Timedelta(days=6)
-        soleil = soleil.reindex(index)
-        droite = ax.twinx()
-        droite.plot(np.arange(len(index)), soleil.values,
-                    color=CC["primary"], linewidth=1.4, marker="o",
-                    markersize=2.5, alpha=0.85)
-        droite.set_ylabel("kWh/m²")
-        # Echelle de droite un peu plus haute : la ligne passe dans les
-        # barres, sous leurs chiffres, au lieu de les barrer.
-        haut = float(np.nanmax(soleil.values)) if soleil.notna().any() else 1.0
-        droite.set_ylim(0, haut * 1.35 or 1.0)
-        droite.grid(False)
+            attendu.index = attendu.index - pd.Timedelta(days=6)
+        attendu = attendu.reindex(index)
+        if not attendu.notna().any():
+            return False
+        ax.plot(np.arange(len(index)), attendu.values,
+                color=CC["primary"], linewidth=1.4, marker="o",
+                markersize=2.5, alpha=0.85)
+        haut = max(float(np.nanmax(attendu.values)), ax.get_ylim()[1])
+        ax.set_ylim(0, haut * 1.08)
         return True
 
     def _couleur_montant(self, montant: float) -> str | None:

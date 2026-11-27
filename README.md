@@ -808,14 +808,21 @@ reçu chaque jour depuis la mise en service ; le bouton **Rechercher** de
 « Mes réglages » y trouve la position de votre commune. Seuls partent le nom
 de la commune et la position de l'installation. Les valeurs sont rangées dans
 `Ensoleillement.csv`, à côté des relevés (`Releves-pv.csv` n'est pas touché),
-et s'affichent dans les Relevés journaliers (ensoleillement en kWh/m² et
-rendement), sur le graphique de production du tableau de bord et dans « Une
+et s'affichent en clair : dans la Saisie quotidienne et les Relevés
+journaliers, sur le graphique de production du tableau de bord et dans « Une
 journée précise ».
 
-Le **rendement** = production ÷ (puissance en kWc × ensoleillement en
-kWh/m²) : 75 à 85 % pour une installation saine. L'ensoleillement est mesuré à
-plat ; des panneaux inclinés en reçoivent plus, surtout l'hiver, et le
-rendement peut alors dépasser 100 %. Il se compare d'un jour à l'autre.
+- **Temps** : ☀️ Beau soleil, ⛅ Nuageux ou ☁️ Couvert, et les heures de
+  soleil. Les heures du jour sont comparées à celles des plus beaux jours
+  connus de la même saison (à 15 jours près, toutes années confondues) : au
+  moins 70 % = beau soleil, au moins 25 % = nuageux.
+- **Production attendue** (kWh) : ce que les panneaux auraient dû produire
+  avec ce soleil = puissance (kWc) × soleil reçu (kWh/m²) × rendement de
+  l'installation. Ce rendement est tiré de ses **propres beaux jours**
+  (médiane, mois par mois ; 80 % tant qu'il n'y en a pas assez) : il tient
+  compte de l'inclinaison et de l'orientation des panneaux, qu'aucune formule
+  ne connaît. Une production sous 70 % de l'attendu s'écrit en rouge dans les
+  Relevés journaliers.
 
 Données d'ensoleillement : [Open-Meteo.com](https://open-meteo.com), licence
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

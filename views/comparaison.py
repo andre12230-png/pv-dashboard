@@ -242,7 +242,7 @@ class ComparaisonView(BaseView):
         # Le soleil des deux jours : la production ne se compare bien qu'a
         # ciel egal (demande du 27/11/2026).
         if getattr(self.data, "a_l_ensoleillement", False):
-            soleil = QLabel(" · ".join(
+            soleil = QLabel("\n".join(
                 self._phrase_soleil(df, jour) for jour in (d, d_prev))
                 + f"\n{ens.ATTRIBUTION}")
             soleil.setObjectName("SectionSub")
@@ -259,23 +259,19 @@ class ComparaisonView(BaseView):
             str(d.year), str(d_prev.year)))
 
     def _phrase_soleil(self, df: pd.DataFrame, jour: pd.Timestamp) -> str:
-        """« Le 26/11/2026 : 2,1 kWh/m² de soleil (5,3 h), rendement 81 % »."""
+        """« Le 26/11/2026 : ☀️ Beau soleil, 9 h ; 5,5 kWh attendus »."""
         lignes = df[df.index.normalize() == jour]
         debut = f"Le {fmt_date_fr(jour)} : "
-        if lignes.empty or pd.isna(lignes["irradiation_kwh_m2"].iloc[0]):
-            return debut + "ensoleillement inconnu"
-        irr = float(lignes["irradiation_kwh_m2"].iloc[0])
-        texte = debut + f"{irr:.1f}".replace(".", ",") + "\xa0kWh/m² de soleil"
-        heures = lignes["soleil_h"].iloc[0]
-        if not pd.isna(heures):
-            texte += " (" + f"{float(heures):.1f}".replace(".", ",") + "\xa0h)"
-        sans_prod = ("production_absente" in lignes.columns
-                     and bool(lignes["production_absente"].iloc[0]))
-        taux = None if sans_prod else ens.rendement(
-            float(lignes["production_kwh"].iloc[0]), irr,
-            self.data.puissance_kwc)
-        if taux is not None:
-            texte += f", rendement {taux * 100:.0f}\xa0%"
+        if lignes.empty or "temps" not in lignes.columns:
+            return debut + "temps inconnu"
+        ligne = lignes.iloc[0]
+        texte = debut + ens.texte_temps(ligne.get("temps"),
+                                        ligne.get("soleil_h"))
+        attendu = ligne.get("attendu_kwh")
+        if (attendu is not None and not pd.isna(attendu)
+                and not bool(ligne.get("production_absente", False))):
+            texte += (f" ; {attendu:.1f}".replace(".", ",")
+                      + "\xa0kWh attendus")
         return texte
 
     def _rendre_periode(self, df: pd.DataFrame, period: str) -> None:

@@ -362,15 +362,17 @@ souci sur l'installation ? L'application peut mettre en regard le
 l'ensoleillement</b>. Toutes les journées depuis la mise en service arrivent
 d'un coup ; recommencez quand vous voulez, seules les journées manquantes
 (et la dernière semaine, encore provisoire) sont redemandées.</p>
-<p>L'ensoleillement (en kWh/m², le nombre d'heures de soleil en infobulle)
-et le <b>rendement</b> s'affichent alors dans les Relevés journaliers, en
-ligne sur le graphique de production du tableau de bord, et pour les deux
-jours d'« Une journée précise ». Le rendement rapporte la production à la
-puissance de l'installation et au soleil reçu : 75 à 85\xa0% pour une
-installation saine. Une chute par beau temps signale des panneaux sales, un
-onduleur en défaut ou une ombre. L'ensoleillement est mesuré à plat : en
-hiver, des panneaux inclinés en reçoivent plus et le rendement peut dépasser
-100\xa0% ; comparez donc un jour à ses voisins.</p>
+<p>Deux informations s'affichent alors, dans la Saisie quotidienne, les
+Relevés journaliers et « Une journée précise » :</p>
+<p><b>Le temps</b> : ☀️ Beau soleil, ⛅ Nuageux ou ☁️ Couvert, avec les heures
+de soleil. Chaque jour est comparé aux plus beaux jours de la même saison :
+2 heures de soleil font une belle journée en décembre, pas en juin.<br>
+<b>La production attendue</b>, en kWh : ce que vos panneaux auraient dû
+produire avec le soleil du jour. Elle se calcule d'après vos propres beaux
+jours, et tient donc compte de l'inclinaison et de l'orientation de vos
+panneaux. Une production nettement en dessous (moins de 70\xa0%) s'écrit en
+rouge : panneaux sales, onduleur en défaut ou ombre. Sur le graphique de
+production du tableau de bord, elle forme la ligne au-dessus des barres.</p>
 <p>Les valeurs viennent d'Open-Meteo.com, gratuit et sans compte (licence
 CC BY 4.0). Seule la position de l'installation est envoyée, et seulement à
 votre clic. Elles sont rangées dans <code>Ensoleillement.csv</code>, à côté

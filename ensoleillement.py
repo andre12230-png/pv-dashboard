@@ -46,6 +46,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 
+import numpy as np
 import pandas as pd
 
 ATTRIBUTION = "Données d'ensoleillement : Open-Meteo.com (CC BY 4.0)"
@@ -286,6 +287,192 @@ def en_colonnes(releves_path: str | None, index: pd.Index) -> pd.DataFrame:
     serie.index = pd.to_datetime(serie.index)
     serie = serie.astype(float)
     return serie.reindex(pd.DatetimeIndex(index).normalize()).set_axis(index)
+
+
+# ----------------------------------------------------------------------
+# En clair : le temps qu'il a fait, et ce que les panneaux devaient produire
+# ----------------------------------------------------------------------
+#
+# Les kWh/m2 et le rendement en % ne parlaient pas (essai du 27/11/2026,
+# « les donnees sont abstraites »). On montre donc :
+#   - le temps : beau soleil, nuageux ou couvert, et les heures de soleil ;
+#   - la production attendue, en kWh, a cote de la production reelle.
+
+# Un jour est compare au plus beau jour connu de la meme saison (a 15 jours
+# pres, toutes annees confondues) : 2 kWh/m2 sont un grand soleil en
+# decembre, un ciel couvert en juin.
+DEMI_FENETRE_SAISON = 15
+SEUIL_BEAU = 0.70
+SEUIL_NUAGEUX = 0.25
+
+TEMPS = {
+    "soleil": ("☀️", "Beau soleil"),
+    "nuageux": ("⛅", "Nuageux"),
+    "couvert": ("☁️", "Couvert"),
+}
+
+# Rendement par defaut tant que l'installation n'a pas assez de beaux jours
+# pour etre jugee sur pieces : la valeur courante d'une installation saine.
+RENDEMENT_PAR_DEFAUT = 0.80
+JOURS_MINI_PAR_MOIS = 5
+JOURS_MINI_EN_TOUT = 10
+
+
+def ciel_de_saison(irradiation: pd.Series) -> pd.Series:
+    """Pour chaque jour, l'irradiation du plus beau jour de la meme saison
+    (jour de l'annee a DEMI_FENETRE_SAISON jours pres, toutes annees)."""
+    irr = irradiation.dropna()
+    if irr.empty:
+        return pd.Series(dtype=float, index=irradiation.index)
+    jours = np.asarray(pd.DatetimeIndex(irr.index).dayofyear)
+    valeurs = irr.to_numpy(dtype=float)
+    plus_beau = {}
+    for j in range(1, 367):
+        ecart = np.abs(jours - j)
+        ecart = np.minimum(ecart, 366 - ecart)   # le 31/12 touche le 01/01
+        voisins = valeurs[ecart <= DEMI_FENETRE_SAISON]
+        plus_beau[j] = float(voisins.max()) if len(voisins) else float("nan")
+    index = pd.DatetimeIndex(irradiation.index)
+    return pd.Series([plus_beau[d] for d in index.dayofyear],
+                     index=irradiation.index, dtype=float)
+
+
+def temps_du_jour(irr, reference) -> str | None:
+    """« soleil », « nuageux » ou « couvert » ; None si inconnu."""
+    try:
+        irr, reference = float(irr), float(reference)
+    except (TypeError, ValueError):
+        return None
+    if pd.isna(irr) or pd.isna(reference) or reference <= 0:
+        return None
+    rapport = irr / reference
+    if rapport >= SEUIL_BEAU:
+        return "soleil"
+    if rapport >= SEUIL_NUAGEUX:
+        return "nuageux"
+    return "couvert"
+
+
+def codes_temps(valeurs: dict) -> dict[str, str | None]:
+    """{« AAAA-MM-JJ » : code du temps} pour les valeurs d'Ensoleillement.csv.
+
+    Le temps se juge d'abord sur les HEURES de soleil, celles qu'on affiche
+    a cote : « Nuageux, 8 h » en novembre se lisait comme une erreur (essai
+    du 27/11/2026). A defaut d'heures, sur l'irradiation."""
+    if not valeurs:
+        return {}
+    jours = sorted(valeurs)
+    index = pd.DatetimeIndex(jours)
+    irr = pd.Series([valeurs[j][0] for j in jours], index=index, dtype=float)
+    heures = pd.Series([valeurs[j][1] for j in jours], index=index,
+                       dtype=float)
+    ref_h = ciel_de_saison(heures)
+    ref_i = ciel_de_saison(irr)
+    codes = {}
+    for j, d in zip(jours, index, strict=True):
+        code = temps_du_jour(heures[d], ref_h.get(d))
+        if code is None:
+            code = temps_du_jour(irr[d], ref_i.get(d))
+        codes[j] = code
+    return codes
+
+
+def texte_temps(code: str | None, heures=None) -> str:
+    """« ☀️ Beau soleil, 9 h » ; « — » si le temps est inconnu."""
+    if code not in TEMPS:
+        return "—"
+    icone, nom = TEMPS[code]
+    texte = f"{icone} {nom}"
+    try:
+        h = float(heures)
+    except (TypeError, ValueError):
+        return texte
+    if pd.isna(h):
+        return texte
+    return f"{texte}, {round(h)}\xa0h"
+
+
+def rendements_par_mois(production: pd.Series, irradiation: pd.Series,
+                        temps: pd.Series, puissance_kwc: float,
+                        absente: pd.Series | None = None) -> dict[int, float]:
+    """Le rendement de l'installation, mois par mois, d'apres ses propres
+    beaux jours (mediane). Il absorbe ce qu'aucune formule ne connait :
+    inclinaison et orientation des panneaux, ombres, onduleur. Un mois sans
+    assez de beaux jours prend la valeur de l'annee, puis la valeur
+    courante (RENDEMENT_PAR_DEFAUT)."""
+    if not puissance_kwc or puissance_kwc <= 0:
+        return {m: RENDEMENT_PAR_DEFAUT for m in range(1, 13)}
+    garde = (temps == "soleil") & (irradiation > 0.3) & (production > 0)
+    if absente is not None:
+        garde &= ~absente.astype(bool)
+    taux = (production[garde] / (puissance_kwc * irradiation[garde])).dropna()
+    general = (float(taux.median()) if len(taux) >= JOURS_MINI_EN_TOUT
+               else RENDEMENT_PAR_DEFAUT)
+    resultat = {}
+    mois = pd.DatetimeIndex(taux.index).month
+    for m in range(1, 13):
+        du_mois = taux[mois == m]
+        resultat[m] = (float(du_mois.median())
+                       if len(du_mois) >= JOURS_MINI_PAR_MOIS else general)
+    return resultat
+
+
+def enrichir(df: pd.DataFrame, releves_path: str | None,
+             puissance_kwc: float) -> pd.DataFrame:
+    """Ajoute a df (une ligne par jour, deja munie de « irradiation_kwh_m2 »
+    et « soleil_h ») les colonnes « temps » et « attendu_kwh »."""
+    df = df.copy()
+    df["temps"] = None
+    df["attendu_kwh"] = float("nan")
+    if df.empty or "irradiation_kwh_m2" not in df.columns:
+        return df
+    # La saison se juge sur TOUT le fichier d'ensoleillement (depuis la mise
+    # en service), pas seulement sur les jours releves.
+    valeurs = {}
+    if releves_path:
+        try:
+            valeurs = lire_fichier(chemin_fichier(releves_path))
+        except (OSError, UnicodeDecodeError, csv.Error):
+            valeurs = {}
+    if not valeurs:
+        valeurs = {d.strftime("%Y-%m-%d"): (i, h) for d, i, h in zip(
+            pd.DatetimeIndex(df.index), df["irradiation_kwh_m2"],
+            df["soleil_h"] if "soleil_h" in df.columns
+            else [None] * len(df), strict=True)
+            if not pd.isna(i)}
+    codes = codes_temps(valeurs)
+    jours = pd.DatetimeIndex(df.index).normalize()
+    df["temps"] = [codes.get(d.strftime("%Y-%m-%d")) for d in jours]
+    absente = (df["production_absente"] if "production_absente" in df.columns
+               else None)
+    par_mois = rendements_par_mois(
+        df["production_kwh"], df["irradiation_kwh_m2"], df["temps"],
+        puissance_kwc, absente)
+    taux = pd.Series(jours.month, index=df.index).map(par_mois)
+    df["attendu_kwh"] = (float(puissance_kwc or 0) * df["irradiation_kwh_m2"]
+                         * taux)
+    if not puissance_kwc or puissance_kwc <= 0:
+        df["attendu_kwh"] = float("nan")
+    return df
+
+
+# En dessous de 70 % de l'attendu, et pour au moins 1 kWh attendu (les
+# jours tres sombres sont trop incertains), la production est signalee.
+SEUIL_ALERTE = 0.70
+
+
+def sous_l_attendu(ligne: dict) -> bool:
+    """La production du jour est-elle nettement sous l'attendu ?"""
+    if bool(ligne.get("production_absente", False)):
+        return False
+    try:
+        prod = float(ligne.get("production_kwh"))
+        attendu = float(ligne.get("attendu_kwh"))
+    except (TypeError, ValueError):
+        return False
+    if pd.isna(prod) or pd.isna(attendu) or attendu < 1.0:
+        return False
+    return prod < SEUIL_ALERTE * attendu
 
 
 def rendement(production_kwh: float, irradiation_kwh_m2: float,

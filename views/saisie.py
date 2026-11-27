@@ -374,33 +374,39 @@ class SaisieView(BaseView):
                                    self._case_soleil(row_data.get("Date", "")))
         self.table.setCurrentCell(0, 1)  # focus sur Prod_Jour de la nouvelle ligne
 
-    ENTETE_SOLEIL = "Ensoleillement\n(kWh/m²)"
+    ENTETE_SOLEIL = "Temps"
 
     def _lire_soleil(self) -> dict:
-        """Ensoleillement.csv, cle « AAAA-MM-JJ » ; vide s'il n'existe pas."""
+        """{« AAAA-MM-JJ » : (« ☀️ Beau soleil, 9 h », kWh/m2)} d'apres
+        Ensoleillement.csv ; vide s'il n'existe pas."""
         try:
-            return ens.lire_fichier(ens.chemin_fichier(self.data.releves_path))
+            valeurs = ens.lire_fichier(
+                ens.chemin_fichier(self.data.releves_path))
         except (OSError, UnicodeDecodeError, ValueError):
             return {}
+        if not valeurs:
+            return {}
+        codes = ens.codes_temps(valeurs)
+        return {jour: (ens.texte_temps(codes.get(jour), heures), i)
+                for jour, (i, heures) in valeurs.items()}
 
     def _case_soleil(self, date_texte: str) -> QTableWidgetItem:
-        """L'ensoleillement d'un jour, grise et non modifiable."""
+        """Le temps d'un jour, grise et non modifiable."""
         try:
             jour = datetime.strptime(str(date_texte).strip(), "%d/%m/%Y")
-            irr, heures = self._soleil.get(jour.strftime("%Y-%m-%d"),
-                                           (None, None))
+            texte, irr = self._soleil.get(jour.strftime("%Y-%m-%d"),
+                                          ("", None))
         except ValueError:
-            irr, heures = None, None
-        texte = "" if irr is None else f"{irr:.1f}".replace(".", ",")
-        item = QTableWidgetItem(texte)
-        item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            texte, irr = "", None
+        item = QTableWidgetItem("" if texte == "—" else texte)
+        item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         item.setFlags(item.flags() & ~Qt.ItemIsEditable)
         item.setForeground(QColor(self.theme["text_muted"]))
         conseil = ("Récupéré chez Open-Meteo (bouton « Récupérer "
                    "l'ensoleillement ») : ne se saisit pas.")
-        if heures is not None:
-            conseil = (f"{heures:.1f}".replace(".", ",")
-                       + "\xa0h de soleil. " + conseil)
+        if irr is not None:
+            conseil = (f"Soleil reçu : {irr:.1f}".replace(".", ",")
+                       + "\xa0kWh/m². " + conseil)
         item.setToolTip(conseil + "\n" + ens.ATTRIBUTION)
         return item
 
