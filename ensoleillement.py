@@ -17,9 +17,14 @@ D'ou viennent les chiffres ?
     - La duree d'ensoleillement (« sunshine_duration », en secondes,
       convertie en heures) : plus parlante pour tout le monde.
 
-    Deux adresses : l'archive (reanalyse ERA5) pour les jours anciens, qui
-    n'est complete qu'apres environ cinq jours, et l'API de prevision, qui
-    garde les trois derniers mois, pour les jours recents.
+    Deux adresses : l'archive (des mesures, reanalyse), demandee pour tous
+    les jours jusqu'a hier, et l'API de prevision (un modele), seulement en
+    secours pour les derniers jours que l'archive n'aurait pas encore.
+    Mesure du 27/11/2026 : l'archive avait chaque jour jusqu'a la veille ;
+    la prevision ne gardait que 60 jours passes (cases vides avant), et ses
+    valeurs s'ecartaient de l'archive (4,1 h de soleil contre 7,0 h un jour
+    de septembre). Avant ce jour, les 85 derniers jours etaient demandes a
+    la prevision : trou de 25 jours dans le fichier, jamais comble.
 
 La seule connexion de l'application
     L'application ne se connectait a rien. Elle ne le fait toujours qu'a la
@@ -57,11 +62,14 @@ URL_GEOCODAGE = "https://geocoding-api.open-meteo.com/v1/search"
 URL_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 URL_PREVISION = "https://api.open-meteo.com/v1/forecast"
 
-# L'API de prevision garde environ 92 jours passes ; on lui laisse une marge.
-JOURS_API_PREVISION = 85
+# L'API de prevision ne garde que 60 jours passes d'irradiation et de
+# soleil (mesure du 27/11/2026) : en secours, on ne lui demande rien avant.
+JOURS_API_PREVISION = 60
 # Les derniers jours sont redemandes a chaque fois : leurs valeurs, encore
-# provisoires, s'affinent pendant quelques jours.
-JOURS_A_RAFRAICHIR = 7
+# provisoires, s'affinent pendant quelques jours, et ceux qu'une version
+# d'avant le 27/11/2026 a pris a la prevision (un modele) sont remplaces
+# par ceux de l'archive (des mesures). 92 jours : une seule demande.
+JOURS_A_RAFRAICHIR = 92
 DELAI_SECONDES = 20
 
 # 1 kWh = 3,6 MJ.
@@ -154,18 +162,23 @@ def telecharger(lat: float, lon: float, debut: date, fin: date,
                 lire=_lire_json) -> dict[str, tuple[float | None, float | None]]:
     """{« AAAA-MM-JJ » : (irradiation kWh/m2, soleil en h)} de debut a fin.
 
-    Les jours sans valeur (pas encore publies) sont absents du resultat."""
+    Tout est demande a l'archive. Les jours qu'elle n'a pas encore (les
+    tout derniers, si elle a du retard) sont demandes a la prevision, en
+    secours, s'ils sont dans ses JOURS_API_PREVISION derniers jours ; un
+    jour connu des deux garde la valeur de l'archive. Les jours sans valeur
+    nulle part (pas encore publies) sont absents du resultat."""
     aujourdhui = aujourdhui or date.today()
     if fin < debut:
         return {}
+    valeurs = _demander(URL_ARCHIVE, lat, lon, debut, fin, lire)
     limite = aujourdhui - timedelta(days=JOURS_API_PREVISION)
-    valeurs: dict = {}
-    if debut < limite:
-        valeurs.update(_demander(URL_ARCHIVE, lat, lon, debut,
-                                 min(fin, limite - timedelta(days=1)), lire))
-    if fin >= limite:
-        valeurs.update(_demander(URL_PREVISION, lat, lon, max(debut, limite),
-                                 fin, lire))
+    manquants = [jour for jour in (debut + timedelta(days=i)
+                                   for i in range((fin - debut).days + 1))
+                 if jour >= limite and jour.isoformat() not in valeurs]
+    if manquants:
+        secours = _demander(URL_PREVISION, lat, lon, manquants[0], fin, lire)
+        for jour, valeur in secours.items():
+            valeurs.setdefault(jour, valeur)
     return valeurs
 
 

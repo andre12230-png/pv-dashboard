@@ -50,16 +50,99 @@ def test_les_unites_sont_converties():
     assert valeurs == {"2026-06-01": (7.5, 12.0)}
 
 
-def test_les_jours_anciens_vont_a_l_archive_les_recents_a_la_prevision():
+def test_tout_est_demande_a_l_archive():
+    """L'archive a tous les jours jusqu'à hier (mesuré le 27/11/2026) : une
+    seule demande suffit, la prévision n'est pas appelée."""
     api = FausseApi()
     aujourdhui = date(2026, 11, 27)
     valeurs = ens.telecharger(44.5, 4.4, date(2026, 1, 1), date(2026, 11, 26),
                               aujourdhui=aujourdhui, lire=api)
-    urls = [u for u, _ in api.appels]
-    assert urls == [ens.URL_ARCHIVE, ens.URL_PREVISION]
-    # Pas un jour de trop, pas un jour d'oubli, pas de chevauchement.
+    assert [u for u, _ in api.appels] == [ens.URL_ARCHIVE]
+    # Pas un jour de trop, pas un jour d'oubli.
     assert len(valeurs) == (date(2026, 11, 26) - date(2026, 1, 1)).days + 1
-    assert api.appels[0][1]["end_date"] < api.appels[1][1]["start_date"]
+
+
+class OpenMeteoRealiste:
+    """Comme la vraie, mesurée le 27/11/2026 : l'archive a chaque jour
+    jusqu'à `archive_jusqu_a` ; la prévision ne garde que 60 jours passés
+    (cases vides avant), et ses valeurs diffèrent de celles de l'archive."""
+
+    def __init__(self, aujourdhui, archive_jusqu_a=None):
+        self.aujourdhui = aujourdhui
+        self.archive_jusqu_a = archive_jusqu_a or aujourdhui - pd.Timedelta(days=1)
+        self.appels = []
+
+    def __call__(self, url, params):
+        self.appels.append((url, params))
+        jours = pd.date_range(params["start_date"], params["end_date"])
+        irr, soleil = [], []
+        for d in jours:
+            if url == ens.URL_ARCHIVE:
+                connu = d.date() <= self.archive_jusqu_a
+                valeur = (18.0, 36000.0)          # 5 kWh/m², 10 h
+            else:
+                connu = (self.aujourdhui - d.date()).days <= 60
+                valeur = (9.0, 14400.0)           # 2,5 kWh/m², 4 h
+            irr.append(valeur[0] if connu else None)
+            soleil.append(valeur[1] if connu else None)
+        return _reponse_jours([d.strftime("%Y-%m-%d") for d in jours], irr, soleil)
+
+
+def test_le_trou_de_septembre_se_comble_en_un_clic(tmp_path):
+    """Avant : du 03/09 au 27/09/2026, les jours étaient demandés à la
+    prévision, qui n'en a plus rien ; un nouveau clic redemandait la même
+    plage et n'ajoutait aucun jour."""
+    releves = tmp_path / "Releves-pv.csv"
+    releves.write_text("", encoding="utf-8")
+    aujourdhui = date(2026, 11, 27)
+    tous = {d.strftime("%Y-%m-%d"): (5.0, 10.0)
+            for d in pd.date_range("2026-01-01", "2026-11-26")}
+    trou = [d.strftime("%Y-%m-%d") for d in pd.date_range("2026-09-03", "2026-09-27")]
+    ens.ecrire_fichier(ens.chemin_fichier(str(releves)),
+                       {j: v for j, v in tous.items() if j not in trou})
+    ens.mettre_a_jour(str(releves), 44.5, 4.4, date(2026, 1, 1), aujourdhui,
+                      lire=OpenMeteoRealiste(aujourdhui))
+    apres = ens.lire_fichier(ens.chemin_fichier(str(releves)))
+    assert [j for j in trou if j not in apres] == []
+
+
+def test_l_archive_l_emporte_sur_la_prevision(tmp_path):
+    """Un jour connu des deux prend la valeur de l'archive (une mesure),
+    pas celle de la prévision (un modèle)."""
+    valeurs = ens.telecharger(44.5, 4.4, date(2026, 10, 1), date(2026, 11, 26),
+                              aujourdhui=date(2026, 11, 27),
+                              lire=OpenMeteoRealiste(date(2026, 11, 27)))
+    assert valeurs["2026-11-20"] == (5.0, 10.0)
+
+
+def test_la_prevision_en_secours_des_derniers_jours():
+    """Si l'archive a du retard, la prévision donne les jours qui manquent,
+    et seulement eux."""
+    api = OpenMeteoRealiste(date(2026, 11, 27), archive_jusqu_a=date(2026, 11, 22))
+    valeurs = ens.telecharger(44.5, 4.4, date(2026, 11, 1), date(2026, 11, 26),
+                              aujourdhui=date(2026, 11, 27), lire=api)
+    assert [u for u, _ in api.appels] == [ens.URL_ARCHIVE, ens.URL_PREVISION]
+    assert api.appels[1][1]["start_date"] == "2026-11-23"
+    assert valeurs["2026-11-22"] == (5.0, 10.0)      # archive
+    assert valeurs["2026-11-25"] == (2.5, 4.0)       # prévision, en secours
+
+
+def test_les_valeurs_de_la_prevision_sont_remplacees(tmp_path):
+    """Les jours enregistrés depuis la prévision (versions d'avant) sont
+    redemandés et remplacés par ceux de l'archive."""
+    releves = tmp_path / "Releves-pv.csv"
+    releves.write_text("", encoding="utf-8")
+    aujourdhui = date(2026, 11, 27)
+    existantes = {d.strftime("%Y-%m-%d"): (5.0, 10.0)
+                  for d in pd.date_range("2026-01-01", "2026-09-27")}
+    existantes.update({d.strftime("%Y-%m-%d"): (2.5, 4.0)       # venus de la prévision
+                       for d in pd.date_range("2026-09-28", "2026-11-26")})
+    ens.ecrire_fichier(ens.chemin_fichier(str(releves)), existantes)
+    ens.mettre_a_jour(str(releves), 44.5, 4.4, date(2026, 1, 1), aujourdhui,
+                      lire=OpenMeteoRealiste(aujourdhui))
+    apres = ens.lire_fichier(ens.chemin_fichier(str(releves)))
+    assert apres["2026-09-28"] == (5.0, 10.0)
+    assert apres["2026-11-26"] == (5.0, 10.0)
 
 
 def test_seule_la_position_part():
@@ -78,11 +161,13 @@ def test_premiere_recuperation_depuis_la_mise_en_service():
 
 
 def test_ensuite_seuls_les_derniers_jours_sont_redemandes():
+    """Les 92 derniers jours (depuis le 27/11/2026, au lieu de 7) : ceux
+    qu'une version d'avant a pu prendre à la prévision sont remplacés."""
     existantes = {d.strftime("%Y-%m-%d"): (1.0, 1.0)
                   for d in pd.date_range("2026-01-01", "2026-11-26")}
     plage = ens.jours_a_demander(existantes, date(2026, 1, 1),
                                  date(2026, 11, 27))
-    assert plage == (date(2026, 11, 20), date(2026, 11, 26))
+    assert plage == (date(2026, 8, 27), date(2026, 11, 26))
 
 
 def test_un_trou_est_redemande():
