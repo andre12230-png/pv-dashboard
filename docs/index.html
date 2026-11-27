@@ -171,7 +171,7 @@
     vendez peut-être le reste, le plus souvent à EDF OA. Les chiffres sont éparpillés : l'application de l'onduleur,
     l'espace Enedis, les factures du fournisseur, l'autofacturation annuelle de l'acheteur.
     Gestion Photovoltaïque les rassemble jour par jour et en tire ce que vous voulez vraiment
-    savoir — sans abonnement, sans compte en ligne, et sans qu'aucune donnée ne quitte votre
+    savoir — sans abonnement, sans compte en ligne, et sans qu'aucun relevé ne quitte votre
     ordinateur.</p>
     <div class="grid">
       <div class="card"><h3>🏠 Tableau de bord</h3><p>La part de votre consommation qui vient du soleil, la production du mois comparée à l'an passé, et le bilan en euros.</p></div>
@@ -180,6 +180,7 @@
       <div class="card"><h3>🐷 Économies</h3><p>Ce que l'électricité autoconsommée vous a évité d'acheter, au prix de votre propre contrat, heures pleines et creuses comprises.</p></div>
       <div class="card"><h3>🏡 Remboursement</h3><p>Ce que l'installation vous a déjà rapporté face à ce qu'elle a coûté, et l'année où elle sera remboursée au rythme actuel.</p></div>
       <div class="card"><h3>🔀 Circulation de l'énergie</h3><p>Un diagramme montre d'où vient et où va chaque kWh : autoconsommé, vendu, acheté au réseau.</p></div>
+      <div class="card"><h3>☀️ Ensoleillement</h3><p>Le soleil reçu chaque jour, récupéré gratuitement chez Open-Meteo d'un clic, à côté de la production : un jour faible par beau temps se repère tout de suite.</p></div>
       <div class="card"><h3>🔁 Comparaisons</h3><p>Une période face à la même un an plus tôt, et votre fournisseur face au Tarif Bleu d'EDF, en option Base et heures creuses.</p></div>
       <div class="card"><h3>🧾 TVA autoconsommation</h3><p>Pour les producteurs assujettis à la TVA : la base de la livraison à soi-même, année par année. Invisible pour les autres.</p></div>
       <div class="card"><h3>💾 Sauvegardes</h3><p>Chaque enregistrement garde les versions précédentes de vos relevés : une erreur se rattrape. Et une copie vérifiée sur une clé USB ou un autre disque, en un clic, avec un rappel si vous l'oubliez.</p></div>
@@ -267,9 +268,12 @@
     <p>Toutes vos données restent <b>sur votre ordinateur</b>, dans votre dossier personnel
     (<code>%LOCALAPPDATA%\pv-dashboard</code>, accessible par le raccourci <b>Dossier des données</b>
     du menu Démarrer) : vos relevés, vos réglages et leurs sauvegardes. <b>Rien n'est envoyé en
-    ligne :</b> l'application ne fait aucun accès réseau, ne crée aucun compte et ne se connecte
-    ni à Enedis, ni à votre fournisseur, ni à votre onduleur — c'est vous qui lui donnez les
-    fichiers. Le bouton « Votre avis » se contente d'ouvrir le questionnaire dans votre navigateur.</p>
+    ligne :</b> l'application ne crée aucun compte et ne se connecte ni à Enedis, ni à votre
+    fournisseur, ni à votre onduleur — c'est vous qui lui donnez les fichiers. La seule connexion
+    est la récupération de l'ensoleillement, quand vous cliquez sur le bouton : elle envoie la
+    position de l'installation (ou le nom de la commune à rechercher) à
+    <a href="https://open-meteo.com">Open-Meteo</a>, et rien d'autre. Le bouton « Votre avis »
+    se contente d'ouvrir le questionnaire dans votre navigateur.</p>
     <p>Une désinstallation laisse vos données en place ; pour tout effacer, supprimez ce dossier.</p>
   </section>
 

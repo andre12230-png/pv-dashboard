@@ -427,6 +427,23 @@ def read_releves_raw(path: str) -> list[dict[str, str]]:
     return rows
 
 
+def jours_sans_production(path: str) -> pd.DatetimeIndex:
+    """Les jours du CSV dont la case Prod_Jour est vide.
+
+    load_releves_pv les compte pour 0 kWh ; le rendement (ensoleillement.py)
+    a besoin de les distinguer d'une vraie production nulle."""
+    jours = []
+    for ligne in read_releves_raw(path):
+        if str(ligne.get("Prod_Jour", "") or "").strip():
+            continue
+        try:
+            jours.append(pd.to_datetime(
+                str(ligne.get("Date", "")).strip(), format="%d/%m/%Y"))
+        except (ValueError, TypeError):
+            continue
+    return pd.DatetimeIndex(jours)
+
+
 def dates_illisibles(path: str) -> list[str]:
     """
     Dates du CSV que pandas n'arrive pas a lire, dans l'ordre du fichier.

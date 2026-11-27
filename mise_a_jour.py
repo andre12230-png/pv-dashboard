@@ -45,8 +45,9 @@ class MiseAJourDialog(QDialog):
         v.addWidget(self.version)
 
         explication = QLabel(
-            "L'application ne se connecte jamais à Internet : elle ne peut "
-            "donc pas savoir toute seule qu'une nouvelle version existe."
+            "L'application ne cherche pas elle-même les nouvelles versions : "
+            "elle ne peut donc pas savoir toute seule qu'une nouvelle "
+            "version existe."
             "<br><br>"
             "<b>Voir les nouveautés</b> ouvre dans votre navigateur la page de "
             "la dernière version. Si son numéro est plus grand que le vôtre, "

@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pandas as pd
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
 )
 
 import data_loaders as dl
+import ensoleillement as ens
+import reglages
 from accords import accorde, pluriel
 from app_data import AppData
 from erreurs import erreur_en_clair
@@ -143,6 +145,7 @@ class SaisieView(BaseView):
         self._cache_mtime: float | None = None
         self._dates_illisibles: list[str] = []
         self._dates_en_double: list[str] = []
+        self._soleil: dict = {}
 
     def populate(self, period: str) -> None:
         path = self.data.releves_path
@@ -228,6 +231,19 @@ class SaisieView(BaseView):
             "gestionnaire de réseau ne connaît pas encore.")
         btn_enphase.clicked.connect(self._importer_enphase)
 
+        # La seule connexion de l'application, et seulement a ce clic : seule
+        # la position de l'installation part chez Open-Meteo.
+        btn_soleil = QPushButton("Récupérer l'ensoleillement")
+        btn_soleil.setObjectName("ActionBtn")
+        btn_soleil.setCursor(Qt.PointingHandCursor)
+        btn_soleil.setToolTip(
+            "L'ensoleillement de chaque journée depuis la mise en service,\n"
+            "chez Open-Meteo (gratuit). Seule la position de l'installation\n"
+            "est envoyée ; vos relevés ne quittent pas l'ordinateur.\n\n"
+            "La commune se règle dans « Mes réglages ».\n"
+            + ens.ATTRIBUTION)
+        btn_soleil.clicked.connect(self._recuperer_ensoleillement)
+
         btn_enregistrer = QPushButton("Enregistrer")
         btn_enregistrer.setObjectName("SaveBtn")
         btn_enregistrer.setCursor(Qt.PointingHandCursor)
@@ -242,6 +258,7 @@ class SaisieView(BaseView):
         actions_row.addWidget(btn_recharger)
         actions_row.addWidget(btn_importer)
         actions_row.addWidget(btn_enphase)
+        actions_row.addWidget(btn_soleil)
         actions_row.addStretch(1)
         actions_row.addWidget(self.status_label)
         actions_row.addWidget(btn_enregistrer)
@@ -249,8 +266,17 @@ class SaisieView(BaseView):
 
         # Tableau
         self.table = QTableWidget()
-        self.table.setColumnCount(len(self.COLS))
-        self.table.setHorizontalHeaderLabels(self.HEADERS_AFFICHE)
+        # L'ensoleillement, en derniere colonne et en lecture seule, une
+        # fois recupere : c'est ici qu'on l'a d'abord cherche (essai du
+        # 27/11/2026). Il vient d'Ensoleillement.csv ; l'enregistrement ne
+        # lit que les colonnes de COLS, il n'est donc jamais ecrit dans les
+        # releves.
+        self._soleil = self._lire_soleil()
+        entetes = list(self.HEADERS_AFFICHE)
+        if self._soleil:
+            entetes.append(self.ENTETE_SOLEIL)
+        self.table.setColumnCount(len(entetes))
+        self.table.setHorizontalHeaderLabels(entetes)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QTableWidget.SelectItems)
@@ -272,7 +298,7 @@ class SaisieView(BaseView):
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeaderItem(0).setTextAlignment(
             Qt.AlignLeft | Qt.AlignVCenter)
-        for i in range(1, len(self.COLS)):
+        for i in range(1, len(entetes)):
             header.setSectionResizeMode(i, QHeaderView.Stretch)
             # Titre cale a droite, au-dessus de ses chiffres.
             self.table.horizontalHeaderItem(i).setTextAlignment(
@@ -372,7 +398,46 @@ class SaisieView(BaseView):
                     item.setToolTip("Valeur manquante pour ce jour : "
                                     "saisissez-la ou importez-la.")
                 self.table.setItem(r, c, item)
+            if self._soleil:
+                self.table.setItem(r, len(self.COLS),
+                                   self._case_soleil(row_data.get("Date", "")))
         self.table.setCurrentCell(0, 1)  # focus sur Prod_Jour de la nouvelle ligne
+
+    ENTETE_SOLEIL = "Temps"
+
+    def _lire_soleil(self) -> dict:
+        """{« AAAA-MM-JJ » : (« ☀️ Beau soleil, 9 h », kWh/m2)} d'apres
+        Ensoleillement.csv ; vide s'il n'existe pas."""
+        try:
+            valeurs = ens.lire_fichier(
+                ens.chemin_fichier(self.data.releves_path))
+        except (OSError, UnicodeDecodeError, ValueError):
+            return {}
+        if not valeurs:
+            return {}
+        codes = ens.codes_temps(valeurs)
+        return {jour: (ens.texte_temps(codes.get(jour), heures), i)
+                for jour, (i, heures) in valeurs.items()}
+
+    def _case_soleil(self, date_texte: str) -> QTableWidgetItem:
+        """Le temps d'un jour, grise et non modifiable."""
+        try:
+            jour = datetime.strptime(str(date_texte).strip(), "%d/%m/%Y")
+            texte, irr = self._soleil.get(jour.strftime("%Y-%m-%d"),
+                                          ("", None))
+        except ValueError:
+            texte, irr = "", None
+        item = QTableWidgetItem("" if texte == "—" else texte)
+        item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+        item.setForeground(QColor(self.theme["text_muted"]))
+        conseil = ("Récupéré chez Open-Meteo (bouton « Récupérer "
+                   "l'ensoleillement ») : ne se saisit pas.")
+        if irr is not None:
+            conseil = (f"Soleil reçu : {irr:.1f}".replace(".", ",")
+                       + "\xa0kWh/m². " + conseil)
+        item.setToolTip(conseil + "\n" + ens.ATTRIBUTION)
+        return item
 
     def _case(self, texte: str, colonne: int,
               nouvelle: bool = False) -> QTableWidgetItem:
@@ -466,6 +531,8 @@ class SaisieView(BaseView):
         valeurs = [prochaine, "", "", "", "", ""]
         for c, val in enumerate(valeurs):
             self.table.setItem(0, c, self._case(val, c, nouvelle=True))
+        if self._soleil:
+            self.table.setItem(0, len(self.COLS), self._case_soleil(prochaine))
         self.table.setCurrentCell(0, 1)
 
     def _prochaine_date_apres_table(self) -> str:
@@ -546,6 +613,55 @@ class SaisieView(BaseView):
             ignorer_jour_en_cours=True,
             colonnes_a_completer=("Inj_Jour", "Conso_réseau_Jour"),
         )
+
+    def _recuperer_ensoleillement(self) -> None:
+        """Complete Ensoleillement.csv depuis Open-Meteo (ensoleillement.py).
+
+        Un fichier a part : les releves ne sont pas touches, les saisies en
+        cours non plus."""
+        titre = "Ensoleillement"
+        position = self.data.position
+        if position is None:
+            QMessageBox.information(
+                self, titre,
+                "Indiquez d'abord la commune de l'installation dans « Mes "
+                "réglages » (carte « Mon installation », bouton "
+                "« Rechercher »). Sa position sert à récupérer "
+                "l'ensoleillement.")
+            return
+        # Depuis la mise en service ; a defaut, depuis le premier releve.
+        try:
+            debut = reglages.date_de_config(
+                (self.data.cfg.get("installation") or {})
+                .get("date_mise_en_service"))
+        except (TypeError, ValueError):
+            debut = None
+        if debut is None and not self.data.df.empty:
+            debut = self.data.df.index.min().date()
+        if debut is None:
+            self._set_status("Aucun relevé : rien à compléter.", ok=False)
+            return
+        QGuiApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            ajoutes, modifies = ens.mettre_a_jour(
+                self.data.releves_path, position[0], position[1], debut)
+        except (ens.EnsoleillementIndisponible, OSError) as exc:
+            QGuiApplication.restoreOverrideCursor()
+            QMessageBox.warning(
+                self, titre,
+                f"Ensoleillement non récupéré.\n\n{erreur_en_clair(exc)}")
+            self._set_status("Ensoleillement non récupéré.", ok=False)
+            return
+        QGuiApplication.restoreOverrideCursor()
+        if not (ajoutes or modifies):
+            self._set_status("Ensoleillement déjà à jour.", ok=True)
+            return
+        if callable(self.reload_callback):
+            self.reload_callback()
+        self._set_status(
+            f"Ensoleillement : {pluriel(ajoutes, 'jour ajouté', 'jours ajoutés')}"
+            + (f", {modifies} {accorde(modifies, 'mis à jour')}"
+               if modifies else "") + ".", ok=True)
 
     # Libelle affiche dans le recapitulatif pour chaque colonne importee.
     LIBELLES_IMPORT = {

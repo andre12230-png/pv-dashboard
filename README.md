@@ -36,8 +36,11 @@ Vous préférez une version **portable**, sans installation ? Prenez le fichier
 ensemble), puis double-cliquez `pv-dashboard\pv-dashboard.exe`. Vos données
 vont, là aussi, dans votre dossier personnel (`%LOCALAPPDATA%\pv-dashboard`).
 
-Vos données restent sur votre ordinateur : l'application ne contacte aucun
-serveur. Pour la désinstaller : Paramètres Windows > Applications. Vos données
+Vos données restent sur votre ordinateur. Les seules connexions de
+l'application se font quand vous cliquez sur leur bouton : la recherche de
+votre commune et la récupération de l'ensoleillement, chez Open-Meteo. Elles
+envoient le nom de la commune ou la position de l'installation, et rien
+d'autre. Pour la désinstaller : Paramètres Windows > Applications. Vos données
 sont conservées.
 
 La suite de ce document s'adresse à qui veut comprendre les calculs ou
@@ -246,8 +249,9 @@ Trois boutons du menu ouvrent une fenêtre plutôt qu'une page :
   choisi, vérifiée fichier par fichier. Un rappel s'affiche sur le tableau de
   bord au-delà de 30 jours sans sauvegarde.
 - **🔄 Mise à jour** : affiche la version installée et ouvre, à la demande,
-  la page de la dernière version dans le navigateur. L'application ne se
-  connecte jamais à Internet, c'est vous qui comparez les numéros.
+  la page de la dernière version dans le navigateur. L'application ne
+  cherche pas elle-même les nouvelles versions, c'est vous qui comparez les
+  numéros.
 - **💬 Votre avis** : ouvre un court questionnaire en ligne dans le
   navigateur (problème, idée), après avoir copié la version. L'application
   n'envoie rien elle-même. Une seule invitation, deux semaines après le
@@ -849,6 +853,36 @@ véhicule » / « dont reste du foyer » dans Répartition énergie.
 ## Données 100 % locales
 
 Tout tourne sur votre machine. Aucun fichier n'est envoyé sur internet.
+
+Seule exception, et seulement à la demande : l'**ensoleillement**. Le bouton
+**Récupérer l'ensoleillement** (onglet Saisie quotidienne) demande à
+[Open-Meteo](https://open-meteo.com) (gratuit, sans compte ni clé) le soleil
+reçu chaque jour depuis la mise en service ; le bouton **Rechercher** de
+« Mes réglages » y trouve la position de votre commune. Seuls partent le nom
+de la commune et la position de l'installation. Les valeurs sont rangées dans
+`Ensoleillement.csv`, à côté des relevés (`Releves-pv.csv` n'est pas touché),
+et s'affichent en clair : dans la Saisie quotidienne et les Relevés
+journaliers, sur le graphique de production du tableau de bord et dans « Une
+journée précise ».
+
+- **Temps** : ☀️ Beau soleil, ⛅ Nuageux ou ☁️ Couvert, et les heures de
+  soleil. Les heures du jour sont comparées à celles des plus beaux jours
+  connus de la même saison (à 15 jours près, toutes années confondues) : au
+  moins 70 % = beau soleil, au moins 25 % = nuageux.
+- **Production attendue** (kWh) : ce que les panneaux auraient dû produire
+  avec ce soleil = puissance (kWc) × soleil reçu (kWh/m²) × rendement de
+  l'installation. Ce rendement est tiré de ses **propres beaux jours**
+  (médiane, mois par mois ; 80 % tant qu'il n'y en a pas assez) : il tient
+  compte de l'inclinaison et de l'orientation des panneaux, qu'aucune formule
+  ne connaît. Une production sous 70 % de l'attendu s'écrit en rouge dans les
+  Relevés journaliers.
+- **Soleil du mois** (tableau de bord, sous les deux tuiles du haut) : le jour
+  le plus ensoleillé de la période, les heures de soleil, le nombre de beaux
+  jours, nuageux et couverts, et la production face à l'attendue (vert à
+  partir de 90 %, rouge sous 75 %).
+
+Données d'ensoleillement : [Open-Meteo.com](https://open-meteo.com), licence
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Structure du projet
 

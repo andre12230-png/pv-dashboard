@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date
 
 from PySide6.QtCore import QDate, QLocale, Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -26,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 import calculations as calc
+import ensoleillement as ens
 from erreurs import erreur_en_clair
 from gui_theme import calendrier_lisible, theme_actif
 from gui_widgets import Card, confirmer, demander_enregistrement
@@ -196,16 +199,45 @@ class FenetreReglages(QDialog):
             "Laissez 0 si vos relevés commencent à la mise en service.")
         self.mise_en_service = _date(valeurs["date_mise_en_service"])
         self.debut_oa = _date(valeurs["date_debut_contrat_oa"])
+        # Lieu : la commune tapee, et la position trouvee par « Rechercher ».
+        # Seule la position sert (a l'ensoleillement) ; la commune la rend
+        # lisible.
+        self._latitude = valeurs.get("latitude")
+        self._longitude = valeurs.get("longitude")
+        self._commune_trouvee = valeurs.get("commune", "")
+        self.commune = QLineEdit(valeurs.get("commune", ""))
+        self.commune.setPlaceholderText("nom de la commune")
+        self.commune.returnPressed.connect(self._chercher_commune)
+        self.commune.textEdited.connect(self._commune_modifiee)
+        self.bouton_commune = QPushButton("Rechercher")
+        self.bouton_commune.setToolTip(
+            "Trouve la position de la commune chez Open-Meteo.\n"
+            "Seul le nom tapé est envoyé.")
+        self.bouton_commune.clicked.connect(self._chercher_commune)
+        self.position = QLabel()
+        self.position.setStyleSheet(
+            f"color: {theme_actif()['text_secondary']};")
+        ligne_lieu = QWidget()
+        rangee_lieu = QHBoxLayout(ligne_lieu)
+        rangee_lieu.setContentsMargins(0, 0, 0, 0)
+        rangee_lieu.addWidget(self.commune, 1)
+        rangee_lieu.addWidget(self.bouton_commune)
+        self._montrer_position()
         v.addWidget(self._groupe("Mon installation", [
             ("Puissance des panneaux", self.puissance),
             ("Coût total, pose comprise", self.cout),
             ("Déjà récupéré avant le premier relevé", self.gains_avant),
             ("Date de mise en service", self.mise_en_service),
             ("Début du contrat de vente", self.debut_oa),
+            ("Commune de l'installation", ligne_lieu),
+            ("", self.position),
         ], "L'année du contrat de vente commence à sa date de début et dure "
            "un an. Sans vente, cette date ne sert pas. « Déjà récupéré » : "
            "ventes et économies d'avant vos relevés, sans les primes ; 0 si "
-           "vos relevés commencent à la mise en service."))
+           "vos relevés commencent à la mise en service.<br><br>"
+           "<b>Commune</b> : tapez son nom, puis « Rechercher ». Sa position "
+           "sert à récupérer l'ensoleillement de chaque journée (onglet "
+           "Saisie quotidienne). Facultatif."))
 
         # --- Ma vente d'electricite ---------------------------------------
         # Vente du surplus (avec prime), de toute la production, ou pas de
@@ -566,7 +598,61 @@ class FenetreReglages(QDialog):
             "prix_depuis": _en_date(self.prix_depuis),
             "plages_hc": plages,
             "part_hc_autoconso": self._part_hc(),
+            "commune": self._commune_trouvee if self._latitude is not None
+                       else self.commune.text().strip(),
+            "latitude": self._latitude,
+            "longitude": self._longitude,
         }
+
+    def _montrer_position(self) -> None:
+        if self._latitude is None or self._longitude is None:
+            self.position.setText(
+                "Position inconnue : cliquez sur « Rechercher ».")
+            return
+        lat, lon = self._latitude, self._longitude
+        self.position.setText(
+            (f"Position : {abs(lat):.4f}° {'N' if lat >= 0 else 'S'}, "
+             f"{abs(lon):.4f}° {'E' if lon >= 0 else 'O'}").replace(".", ","))
+
+    def _commune_modifiee(self) -> None:
+        """Le nom change : l'ancienne position ne vaut plus."""
+        if self.commune.text().strip() != self._commune_trouvee:
+            self._latitude = self._longitude = None
+            self._montrer_position()
+
+    def _chercher_commune(self) -> None:
+        nom = self.commune.text().strip()
+        if len(nom) < 2:
+            QMessageBox.information(self, "Commune",
+                                    "Tapez d'abord le nom de la commune.")
+            return
+        QGuiApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            trouvees = ens.chercher_commune(nom)
+        except ens.EnsoleillementIndisponible as exc:
+            QGuiApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Commune", erreur_en_clair(exc))
+            return
+        QGuiApplication.restoreOverrideCursor()
+        if not trouvees:
+            QMessageBox.information(
+                self, "Commune",
+                f"Aucune commune ne s'appelle « {nom} ». Vérifiez "
+                "l'orthographe, ou essayez le nom sans « Saint- ».")
+            return
+        choix = trouvees[0]
+        if len(trouvees) > 1:
+            libelles = [t["libelle"] for t in trouvees]
+            libelle, ok = QInputDialog.getItem(
+                self, "Commune", "Plusieurs communes portent ce nom. "
+                "Laquelle est la vôtre ?", libelles, 0, False)
+            if not ok:
+                return
+            choix = trouvees[libelles.index(libelle)]
+        self._latitude, self._longitude = choix["latitude"], choix["longitude"]
+        self._commune_trouvee = choix["commune"]
+        self.commune.setText(choix["commune"])
+        self._montrer_position()
 
     def _maj_type_vente(self) -> None:
         """Grise ce qui ne sert pas : tout le contrat sans vente, la prime en

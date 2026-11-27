@@ -45,6 +45,7 @@ import a_propos
 import avis
 import calculations as calc
 import data_loaders as dl
+import ensoleillement as ens
 import mise_a_jour
 import pannes
 import reglages
@@ -154,7 +155,7 @@ APP_NAME = "Gestion Photovoltaique"
 # APP_NAME garde sa forme d'origine : c'est le nom de l'application pour Qt,
 # qu'il vaut mieux ne pas changer d'une version a l'autre (29/09/2026).
 NOM_AFFICHE = "Gestion Photovoltaïque"
-APP_VERSION = "1.53.34"
+APP_VERSION = "1.54.0"
 
 
 TAILLE_MAX_LOG = 1_000_000  # 1 Mo
@@ -609,6 +610,21 @@ def build_dataset(cfg: dict) -> AppData:
         recharges_ve_jours = ve["recharge_ve_kwh"].copy()
         for col in ("recharge_ve_kwh", "recharge_ve_eur"):
             df[col] = ve[col].reindex(df.index, fill_value=0.0)
+
+    # Ensoleillement du jour (Ensoleillement.csv, rempli depuis Open-Meteo a
+    # la demande) : deux colonnes, vides tant que rien n'est recupere.
+    soleil = ens.en_colonnes(str(releves_path), df.index)
+    for col in soleil.columns:
+        df[col] = soleil[col]
+    # Jours dont la production n'est pas saisie (comptee 0 kWh partout) :
+    # leur rendement ne veut rien dire, les vues l'ecrivent « — » (essai
+    # du 27/11/2026 : des releves sans production affichaient 0 %).
+    df["production_absente"] = pd.DatetimeIndex(df.index).normalize().isin(
+        dl.jours_sans_production(str(releves_path)))
+    # En clair : le temps qu'il a fait, et ce que les panneaux auraient du
+    # produire avec ce soleil (ensoleillement.enrichir).
+    df = ens.enrichir(df, str(releves_path), float(
+        (cfg.get("installation") or {}).get("puissance_kwc") or 0))
 
     # Vente du surplus (avec prime), vente totale, ou pas de vente du tout.
     # La prime a l'autoconsommation ne va qu'a la vente du SURPLUS : en vente
