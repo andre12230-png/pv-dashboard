@@ -789,18 +789,21 @@ class DashboardView(BaseView):
             v.addWidget(ligne)
 
         if bilan["attendu"]:
-            part = bilan["production"] / bilan["attendu"]
-            couleur = (self.theme["credit"] if part >= 0.9
-                       else self.theme["debit"] if part < 0.75
+            # Le verdict et la couleur suivent le pourcentage AFFICHE (arrondi) :
+            # 89,8 % s'ecrivait « 90 % » suivi de « un peu en dessous »
+            # (septembre 2026 chez l'auteur, corrige le 27/11/2026).
+            pct = round(bilan["production"] / bilan["attendu"] * 100)
+            couleur = (self.theme["credit"] if pct >= 90
+                       else self.theme["debit"] if pct < 75
                        else self.theme["text_primary"])
-            verdict = ("vos panneaux ont bien travaillé" if part >= 0.9
+            verdict = ("vos panneaux ont bien travaillé" if pct >= 90
                        else "nettement moins que ce que le soleil "
                             "permettait : jetez un œil aux panneaux"
-                       if part < 0.75 else "un peu en dessous")
+                       if pct < 75 else "un peu en dessous")
             phrase = QLabel(
                 f"Production : <b>{fmt_kwh(bilan['production'])}</b> pour "
                 f"{fmt_kwh(bilan['attendu'])} attendus avec ce soleil "
-                f"(<span style='color:{couleur}'><b>{part * 100:.0f}"
+                f"(<span style='color:{couleur}'><b>{pct}"
                 f"{ESPACE}%</b></span>) : {verdict}.")
             phrase.setTextFormat(Qt.RichText)
             phrase.setWordWrap(True)

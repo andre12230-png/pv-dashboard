@@ -440,9 +440,12 @@ souci sur l'installation ? L'application peut mettre en regard le
 2. Dans l'onglet Saisie quotidienne, cliquez sur <b>Récupérer
 l'ensoleillement</b>. Toutes les journées depuis la mise en service arrivent
 d'un coup ; recommencez quand vous voulez, seules les journées manquantes
-(et la dernière semaine, encore provisoire) sont redemandées.</p>
+(et les trois derniers mois, dont les valeurs s'affinent encore) sont
+redemandées.</p>
 <p>Deux informations s'affichent alors, dans la Saisie quotidienne, les
-Relevés journaliers et « Une journée précise » :</p>
+Relevés journaliers et « Une journée précise ». La Saisie quotidienne ne
+montre que les 30 derniers jours : pour un mois plus ancien, choisissez-le
+dans le sélecteur de période et ouvrez les <b>Relevés journaliers</b>.</p>
 <p><b>Le temps</b> : ☀️ Beau soleil, ⛅ Nuageux ou ☁️ Couvert, avec les heures
 de soleil. Chaque jour est comparé aux plus beaux jours de la même saison :
 2 heures de soleil font une belle journée en décembre, pas en juin.<br>

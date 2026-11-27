@@ -314,7 +314,12 @@ class SaisieView(BaseView):
             f"{pluriel(len(self.toutes_lignes), 'relevé')} au total dans le "
             "fichier. "
             f"Les {self.NB_LIGNES_AFFICHEES} derniers jours sont affichés "
-            "(les autres sont préservés à la sauvegarde)."
+            "(les autres sont préservés à la sauvegarde). "
+            # On y cherchait le soleil d'un mois passe (27/11/2026) : dire
+            # ou le trouver.
+            "Pour voir un mois plus ancien : onglet « Relevés journaliers », "
+            "en choisissant le mois"
+            + (", ensoleillement compris." if self._soleil else ".")
         )
         # Une date que pandas ne sait pas lire reste visible ICI, dans le
         # tableau, mais disparait de tous les calculs. C'est donc le seul

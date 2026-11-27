@@ -509,6 +509,34 @@ def test_jours_sans_production(tmp_path):
         pd.Timestamp("2026-11-02")]
 
 
+@pytest.mark.parametrize("avec_soleil", [True, False])
+def test_la_saisie_dit_ou_voir_un_mois_plus_ancien(qapp, tmp_path,
+                                                  avec_soleil):
+    """L'auteur cherchait le soleil de septembre dans la Saisie, qui ne
+    montre que les 30 derniers jours (27/11/2026) : elle dit ou le trouver."""
+    from PySide6.QtWidgets import QLabel
+
+    from gui_theme import LIGHT
+    from views.saisie import SaisieView
+    chemin = tmp_path / "Releves-pv.csv"
+    chemin.write_text(
+        "Date;Prod_Jour;Inj_Jour;Conso_réseau_Jour;Conso_HC;Conso_HP\n"
+        "01/11/2026;5,2;1;10;;\n", encoding="utf-8")
+    if avec_soleil:
+        ens.ecrire_fichier(str(tmp_path / ens.NOM_FICHIER),
+                           {"2026-11-01": (2.5, 7.0)})
+    data = SimpleNamespace(releves_path=str(chemin), df=pd.DataFrame(),
+                           current_period="all", puissance_kwc=3.0)
+    vue = SaisieView(data, LIGHT)
+    vue.refresh("all")
+    info = next(lab.text() for lab in vue.findChildren(QLabel)
+                if "derniers jours sont affichés" in lab.text())
+    assert ("Pour voir un mois plus ancien : onglet « Relevés journaliers »"
+            in info)
+    assert ("ensoleillement compris" in info) == avec_soleil
+    vue.deleteLater()
+
+
 def test_la_saisie_montre_l_ensoleillement_sans_l_enregistrer(qapp, tmp_path):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QTableWidget
@@ -563,6 +591,34 @@ def test_bilan_soleil_sans_production_saisie():
 def test_bilan_soleil_sans_ensoleillement():
     df = _df_avec_soleil().drop(columns=["irradiation_kwh_m2"])
     assert ens.bilan_soleil(df) is None
+
+
+@pytest.mark.parametrize("part, pourcentage, verdict", [
+    # 89,8 % s'affichait « 90 % » suivi de « un peu en dessous » (vu sur
+    # septembre 2026 chez l'auteur, 27/11/2026) : le verdict suit le chiffre
+    # affiche.
+    (0.898, "90\xa0%", "vos panneaux ont bien travaillé"),
+    (0.894, "89\xa0%", "un peu en dessous"),
+    (0.748, "75\xa0%", "un peu en dessous"),
+    (0.744, "74\xa0%", "nettement moins"),
+])
+def test_le_verdict_du_soleil_suit_le_pourcentage_affiche(
+        qapp, part, pourcentage, verdict):
+    from PySide6.QtWidgets import QLabel
+
+    from gui_theme import LIGHT
+    from views.dashboard import DashboardView
+    df = _df_avec_soleil()
+    # Attendu 12,5 + 2,5 = 15 kWh sur les deux jours qui en ont un.
+    df["production_kwh"] = [12.5 * part, 2.5 * part, 7.5]
+    vue = DashboardView.__new__(DashboardView)
+    vue.theme = LIGHT
+    carte = vue._carte_soleil(df, "month-2026-09")
+    phrase = next(lab.text() for lab in carte.findChildren(QLabel)
+                  if "attendus avec ce soleil" in lab.text())
+    assert f"<b>{pourcentage}</b>" in phrase
+    assert verdict in phrase
+    carte.deleteLater()
 
 
 def test_le_tableau_de_bord_montre_le_soleil_du_mois(qapp, tmp_path):
