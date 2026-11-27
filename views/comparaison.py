@@ -11,12 +11,14 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QHeaderView,
+    QLabel,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
 )
 
 import calculations as calc
+import ensoleillement as ens
 from app_data import AppData
 from gui_theme import CHART_COLORS as CC
 from gui_theme import calendrier_lisible, mpl_style
@@ -235,9 +237,18 @@ class ComparaisonView(BaseView):
         # partageant la largeur, ils ne tenaient qu'au pixel pres a 1280 px.
         # Empiles, ils tiennent a toutes les tailles et leurs colonnes
         # s'alignent pour comparer la journee au cumul.
-        self.layout_inner.addWidget(self._bloc(
-            "Journée",
-            fmt_date_fr(d), fmt_date_fr(d_prev), agg_n, agg_n1))
+        bloc_jour = self._bloc(
+            "Journée", fmt_date_fr(d), fmt_date_fr(d_prev), agg_n, agg_n1)
+        # Le soleil des deux jours : la production ne se compare bien qu'a
+        # ciel egal (demande du 27/11/2026).
+        if getattr(self.data, "a_l_ensoleillement", False):
+            soleil = QLabel(" · ".join(
+                self._phrase_soleil(df, jour) for jour in (d, d_prev))
+                + f"\n{ens.ATTRIBUTION}")
+            soleil.setObjectName("SectionSub")
+            soleil.setWordWrap(True)
+            bloc_jour.corps.addWidget(soleil)
+        self.layout_inner.addWidget(bloc_jour)
         self.layout_inner.addWidget(self._bloc(
             "Cumul depuis le 1er janvier",
             f"01/01 au {fmt_date_fr(d)}", f"01/01 au {fmt_date_fr(d_prev)}",
@@ -246,6 +257,23 @@ class ComparaisonView(BaseView):
         self.layout_inner.addWidget(self._chart(
             "Cumul annuel — énergie", cumul_n, cumul_n1,
             str(d.year), str(d_prev.year)))
+
+    def _phrase_soleil(self, df: pd.DataFrame, jour: pd.Timestamp) -> str:
+        """« Le 26/11/2026 : 2,1 kWh/m² de soleil (5,3 h), rendement 81 % »."""
+        lignes = df[df.index.normalize() == jour]
+        debut = f"Le {fmt_date_fr(jour)} : "
+        if lignes.empty or pd.isna(lignes["irradiation_kwh_m2"].iloc[0]):
+            return debut + "ensoleillement inconnu"
+        irr = float(lignes["irradiation_kwh_m2"].iloc[0])
+        texte = debut + f"{irr:.1f}".replace(".", ",") + "\xa0kWh/m² de soleil"
+        heures = lignes["soleil_h"].iloc[0]
+        if not pd.isna(heures):
+            texte += " (" + f"{float(heures):.1f}".replace(".", ",") + "\xa0h)"
+        taux = ens.rendement(float(lignes["production_kwh"].iloc[0]), irr,
+                             self.data.puissance_kwc)
+        if taux is not None:
+            texte += f", rendement {taux * 100:.0f}\xa0%"
+        return texte
 
     def _rendre_periode(self, df: pd.DataFrame, period: str) -> None:
         """Un mois, une annee civile ou une annee OA, face a la precedente."""

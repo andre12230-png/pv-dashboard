@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import ensoleillement as ens
 from gui_theme import CHART_COLORS as CC
 from gui_theme import adoucir, mpl_style
 from gui_widgets import (
@@ -742,8 +743,17 @@ class DashboardView(BaseView):
         else:
             self._etiquettes_x(ax, serie.index, fmt_date)
         ax.set_ylabel("kWh")
+        avec_soleil = self._courbe_soleil(ax, df, freq, serie.index)
         canvas.fig.tight_layout()
         v.addWidget(canvas)
+        if avec_soleil:
+            note = QLabel(
+                "Ligne : le soleil reçu (kWh/m², échelle de droite). Une "
+                "barre basse sous une ligne haute mérite un coup d'œil aux "
+                f"panneaux. {ens.ATTRIBUTION}.")
+            note.setObjectName("SectionSub")
+            note.setWordWrap(True)
+            v.addWidget(note)
         if any(incomplets):
             unite = "mois" if freq == "MS" else "semaines"
             note = QLabel(f"Hachurés : {unite} incomplets (début des "
@@ -752,6 +762,31 @@ class DashboardView(BaseView):
             note.setWordWrap(True)
             v.addWidget(note)
         return card
+
+    def _courbe_soleil(self, ax, df: pd.DataFrame, freq: str,
+                       index) -> bool:
+        """Le soleil recu, en ligne sur une seconde echelle, au meme pas que
+        les barres. Rien (False) tant que l'ensoleillement n'est pas
+        recupere, ou s'il manque sur toute la periode."""
+        if ("irradiation_kwh_m2" not in df.columns
+                or not df["irradiation_kwh_m2"].notna().any()):
+            return False
+        # min_count : un pas sans aucune valeur reste vide, pas a zero.
+        soleil = df["irradiation_kwh_m2"].resample(freq).sum(min_count=1)
+        if freq == "W":
+            soleil.index = soleil.index - pd.Timedelta(days=6)
+        soleil = soleil.reindex(index)
+        droite = ax.twinx()
+        droite.plot(np.arange(len(index)), soleil.values,
+                    color=CC["primary"], linewidth=1.4, marker="o",
+                    markersize=2.5, alpha=0.85)
+        droite.set_ylabel("kWh/m²")
+        # Echelle de droite un peu plus haute : la ligne passe dans les
+        # barres, sous leurs chiffres, au lieu de les barrer.
+        haut = float(np.nanmax(soleil.values)) if soleil.notna().any() else 1.0
+        droite.set_ylim(0, haut * 1.35 or 1.0)
+        droite.grid(False)
+        return True
 
     def _couleur_montant(self, montant: float) -> str | None:
         """Vert positif, rouge negatif, encre pour zero : « 0,00 » ne prend

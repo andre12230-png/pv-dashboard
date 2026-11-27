@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 import avis
 import calculations as calc
 import data_loaders as dl
+import ensoleillement as ens
 import mise_a_jour
 import reglages
 import sauvegarde_externe
@@ -547,6 +548,12 @@ def build_dataset(cfg: dict) -> AppData:
     if ve is not None and not ve.empty:
         for col in ("recharge_ve_kwh", "recharge_ve_eur"):
             df[col] = ve[col].reindex(df.index, fill_value=0.0)
+
+    # Ensoleillement du jour (Ensoleillement.csv, rempli depuis Open-Meteo a
+    # la demande) : deux colonnes, vides tant que rien n'est recupere.
+    soleil = ens.en_colonnes(str(releves_path), df.index)
+    for col in soleil.columns:
+        df[col] = soleil[col]
 
     # Vente du surplus (avec prime), vente totale, ou pas de vente du tout.
     # La prime a l'autoconsommation ne va qu'a la vente du SURPLUS : en vente

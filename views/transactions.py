@@ -1,6 +1,7 @@
 """Vue Releves journaliers : tableau detaille jour par jour."""
 from __future__ import annotations
 
+import pandas as pd
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+import ensoleillement as ens
 from accords import pluriel
 from gui_widgets import Card, repartir_colonnes
 from views._base import BaseView
@@ -71,9 +73,15 @@ class TransactionsView(BaseView):
                    and float(df["recharge_ve_kwh"].sum()) > 0)
         # En-tetes en clair : « Prod / Auto / Inj / Sout » etait du jargon
         # (audit du 14/09/2026).
-        colonnes = [
-            "Date",
-            "Production\n(kWh)", "Autoconsommation\n(kWh)", "Injection\n(kWh)",
+        # Ensoleillement et rendement : seulement une fois l'ensoleillement
+        # recupere (bouton de la Saisie quotidienne, ensoleillement.py).
+        avec_soleil = getattr(self.data, "a_l_ensoleillement", False)
+        kwc = getattr(self.data, "puissance_kwc", 0.0)
+        colonnes = ["Date", "Production\n(kWh)"]
+        if avec_soleil:
+            colonnes += ["Ensoleillement\n(kWh/m²)", "Rendement\n(%)"]
+        colonnes += [
+            "Autoconsommation\n(kWh)", "Injection\n(kWh)",
             "Achat au réseau\n(kWh)",
         ]
         if avec_ve:
@@ -148,7 +156,10 @@ class TransactionsView(BaseView):
             f.setBold(True)
             bilan_item.setFont(f)
 
-            cellules = [date_item, prod_item, auto_item, inj_item, sout_item]
+            cellules = [date_item, prod_item]
+            if avec_soleil:
+                cellules += self._cellules_soleil(r, kwc, ALIGN_DROITE)
+            cellules += [auto_item, inj_item, sout_item]
             if avec_ve:
                 ve_item = _num_item(float(r.get("recharge_ve_kwh", 0.0) or 0.0))
                 ve_item.setForeground(QColor(self.theme["info_ink"]))
@@ -161,7 +172,7 @@ class TransactionsView(BaseView):
         # Largeurs reparties sans couper un en-tete : a parts egales, avec la
         # colonne du vehicule, « Autoconsommation » perdait sa premiere
         # lettre (audit du 04/10/2026). La ligne de totaux suit.
-        totaux = self._ligne_totaux(df, colonnes, avec_ve)
+        totaux = self._ligne_totaux(df, colonnes, avec_ve, avec_soleil, kwc)
         repartir_colonnes(table, suiveuses=[totaux])
         v.addWidget(table)
         v.addWidget(totaux)
@@ -190,6 +201,15 @@ class TransactionsView(BaseView):
                 "facture de la période (Mes réglages), il est réparti sur ses "
                 "jours ; sinon, ces jours comptent 0\xa0kWh acheté."
             )
+        if avec_soleil:
+            legendes.append(
+                "Rendement : ce que l'installation a produit, rapporté à sa "
+                "puissance et au soleil reçu. Il se compare d'un jour à "
+                "l'autre : une chute par beau temps signale un souci "
+                "(panneaux sales, onduleur, ombre). L'ensoleillement est "
+                "mesuré à plat ; en hiver, des panneaux inclinés en reçoivent "
+                "plus, et le rendement peut dépasser 100\xa0%. "
+                + ens.ATTRIBUTION + ".")
         if legendes:
             note = QLabel("\n".join(legendes))
             note.setWordWrap(True)
@@ -197,8 +217,31 @@ class TransactionsView(BaseView):
                 f"color: {self.theme['text_muted']}; font-size: 11px; padding-top: 4px;")
             self.layout_inner.addWidget(note)
 
+    @staticmethod
+    def _cellules_soleil(r: dict, kwc: float, alignement) -> list:
+        """Ensoleillement et rendement d'une journee ; « — » s'ils manquent.
+
+        Les jours sans valeur se rangent en bas au tri (cle -1)."""
+        irr = r.get("irradiation_kwh_m2")
+        soleil = r.get("soleil_h")
+        connu = irr is not None and not pd.isna(irr)
+        irr_item = _ItemTriable(
+            f"{irr:.1f}".replace(".", ",") if connu else "—",
+            float(irr) if connu else -1.0)
+        irr_item.setTextAlignment(alignement)
+        if soleil is not None and not pd.isna(soleil):
+            irr_item.setToolTip(
+                f"{soleil:.1f}".replace(".", ",") + "\xa0h de soleil")
+        taux = ens.rendement(r["production_kwh"], irr, kwc) if connu else None
+        rend_item = _ItemTriable(
+            "—" if taux is None else f"{taux * 100:.0f}",
+            -1.0 if taux is None else taux)
+        rend_item.setTextAlignment(alignement)
+        return [irr_item, rend_item]
+
     def _ligne_totaux(self, df, colonnes: list[str],
-                      avec_ve: bool) -> QTableWidget:
+                      avec_ve: bool, avec_soleil: bool = False,
+                      kwc: float = 0.0) -> QTableWidget:
         """Les totaux de la periode, sous le tableau, dans ses colonnes.
 
         A part du tableau lui-meme : quand on le trie en cliquant sur un
@@ -212,9 +255,17 @@ class TransactionsView(BaseView):
         credit = float(df["revenu_vente_eur"].sum() + df["economie_eur"].sum())
         debit = float(df["cout_reseau_eur"].sum())
         bilan = float(df["bilan_jour_eur"].sum())
-        valeurs = ["Total",
-                   nombre(df["production_kwh"].sum(), 1),
-                   nombre(df["autoconsommation_kwh"].sum(), 1),
+        valeurs = ["Total", nombre(df["production_kwh"].sum(), 1)]
+        if avec_soleil:
+            # Rendement de la periode : sur les seuls jours dont
+            # l'ensoleillement est connu.
+            connus = df["irradiation_kwh_m2"].notna()
+            irr = float(df.loc[connus, "irradiation_kwh_m2"].sum())
+            taux = ens.rendement(
+                float(df.loc[connus, "production_kwh"].sum()), irr, kwc)
+            valeurs += [nombre(irr, 0),
+                        "—" if taux is None else f"{taux * 100:.0f}"]
+        valeurs += [nombre(df["autoconsommation_kwh"].sum(), 1),
                    nombre(df["injection_kwh"].sum(), 1),
                    nombre(df["soutirage_kwh"].sum(), 1)]
         if avec_ve:

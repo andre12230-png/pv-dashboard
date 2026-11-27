@@ -66,6 +66,27 @@ class AppData:
         """
         return float(self.cfg.get("installation", {}).get("puissance_kwc", 0) or 0)
 
+    @property
+    def position(self) -> tuple[float, float] | None:
+        """(latitude, longitude) de l'installation, pour l'ensoleillement ;
+        None tant que « Mes reglages » n'a pas trouve la commune."""
+        inst = self.cfg.get("installation") or {}
+        try:
+            return float(inst["latitude"]), float(inst["longitude"])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    @property
+    def commune(self) -> str:
+        return str((self.cfg.get("installation") or {}).get("commune") or "")
+
+    @property
+    def a_l_ensoleillement(self) -> bool:
+        """Au moins un jour d'ensoleillement connu : les vues montrent
+        alors ses colonnes, sinon elles restent comme avant."""
+        return ("irradiation_kwh_m2" in self.df.columns
+                and bool(self.df["irradiation_kwh_m2"].notna().any()))
+
     def _nom_offre(self, section: str, defaut: str) -> tuple[str, str]:
         """(nom court, libelle complet) d'une offre declaree en config."""
         bloc = (self.cfg.get("tarifs_reseau") or {}).get(section) or {}

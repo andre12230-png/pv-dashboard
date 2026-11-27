@@ -82,6 +82,11 @@ def _date(valeur) -> date:
     return date.fromisoformat(date_francaise_en_iso(valeur) or str(valeur))
 
 
+def date_de_config(valeur) -> date | None:
+    """Une date de config.yaml, None si elle n'est pas ecrite."""
+    return None if valeur in (None, "") else _date(valeur)
+
+
 def _section_contrat(cfg: dict) -> str | None:
     """Nom de la section du contrat presente dans ce fichier."""
     tarifs = cfg.get("tarifs_reseau") or {}
@@ -156,7 +161,46 @@ def lire_reglages(cfg: dict) -> dict:
         # « declaree » dit si la case vient du fichier ou de l'estimation.
         "part_hc_estimee": _part_hc_estimee(contrat),
         "part_hc_declaree": contrat.get("part_hc_autoconso") is not None,
+        # Lieu de l'installation, pour l'ensoleillement (ensoleillement.py).
+        # Facultatif : sans lui, seul le bouton d'ensoleillement manque.
+        "commune": str(inst.get("commune") or ""),
+        "latitude": _coordonnee(inst.get("latitude")),
+        "longitude": _coordonnee(inst.get("longitude")),
     }
+
+
+def _coordonnee(valeur) -> float | None:
+    """Latitude ou longitude du fichier, None si absente ou illisible."""
+    try:
+        return None if valeur in (None, "") else float(valeur)
+    except (TypeError, ValueError):
+        return None
+
+
+# Les trois cles du lieu, dans l'ordre ou elles s'ecrivent sous
+# « installation ». Absentes des anciens fichiers : ajoutees au besoin.
+CLES_LIEU = ("commune", "latitude", "longitude")
+
+
+def _lieu_change(inst: dict, v: dict, cle: str) -> bool:
+    if cle not in v:
+        return False
+    if cle == "commune":
+        return str(inst.get("commune") or "") != (v["commune"] or "")
+    return _coordonnee(inst.get(cle)) != v[cle]
+
+
+def _valeur_lieu(v: dict, cle: str):
+    if cle == "commune":
+        return v["commune"] or ""
+    return None if v[cle] is None else round(float(v[cle]), 4)
+
+
+def _texte_lieu(v: dict, cle: str) -> str:
+    valeur = _valeur_lieu(v, cle)
+    if cle == "commune":
+        return _chaine(valeur)
+    return "null" if valeur is None else repr(valeur)
 
 
 # ----------------------------------------------------------------------
@@ -393,6 +437,9 @@ def reglages_attendus(cfg: dict, v: dict) -> dict:
         cible = {"installation": inst, "oa": oa, "prime": prime}[bloc]
         if _change(cible.get(cle), v[cle_v], cle_v):
             cible[cle] = _valeur_attendue(v[cle_v], cle_v)
+    for cle in CLES_LIEU:
+        if _lieu_change(inst, v, cle):
+            inst[cle] = _valeur_lieu(v, cle)
     if "type_vente" in v and _type_vente(oa) != v["type_vente"]:
         oa["type"] = v["type_vente"]
     if "acheteur" in v and _acheteur(oa) != v["acheteur"]:
@@ -499,6 +546,11 @@ def appliquer_reglages(texte: str, cfg: dict, v: dict) -> str:
             continue
         if _change(blocs[bloc].get(cle), v[cle_v], cle_v):
             _poser(lignes, _CHEMINS[bloc] + [cle], _valeur_texte(v[cle_v], cle_v))
+    # Lieu : ajoute en tete de la section installation s'il n'y etait pas
+    # (a l'envers, pour que « commune » finisse en premier).
+    for cle in reversed(CLES_LIEU):
+        if _lieu_change(inst, v, cle):
+            _poser_ou_ajouter(lignes, ["installation"], cle, _texte_lieu(v, cle))
     # Type de vente et acheteur : ecrits seulement s'ils changent, ajoutes en
     # tete de la section oa s'ils n'y etaient pas.
     if "type_vente" in v and _type_vente(oa) != v["type_vente"]:
