@@ -208,7 +208,8 @@ class TransactionsView(BaseView):
                 "l'autre : une chute par beau temps signale un souci "
                 "(panneaux sales, onduleur, ombre). L'ensoleillement est "
                 "mesuré à plat ; en hiver, des panneaux inclinés en reçoivent "
-                "plus, et le rendement peut dépasser 100\xa0%. "
+                "plus, et le rendement peut dépasser 100\xa0%. « — » : "
+                "production ou ensoleillement non connus ce jour-là. "
                 + ens.ATTRIBUTION + ".")
         if legendes:
             note = QLabel("\n".join(legendes))
@@ -232,7 +233,11 @@ class TransactionsView(BaseView):
         if soleil is not None and not pd.isna(soleil):
             irr_item.setToolTip(
                 f"{soleil:.1f}".replace(".", ",") + "\xa0h de soleil")
-        taux = ens.rendement(r["production_kwh"], irr, kwc) if connu else None
+        # Production non saisie : comptee 0 kWh, mais un rendement de 0 %
+        # ferait croire a une panne.
+        sans_prod = bool(r.get("production_absente", False))
+        taux = (ens.rendement(r["production_kwh"], irr, kwc)
+                if connu and not sans_prod else None)
         rend_item = _ItemTriable(
             "—" if taux is None else f"{taux * 100:.0f}",
             -1.0 if taux is None else taux)
@@ -261,8 +266,11 @@ class TransactionsView(BaseView):
             # l'ensoleillement est connu.
             connus = df["irradiation_kwh_m2"].notna()
             irr = float(df.loc[connus, "irradiation_kwh_m2"].sum())
+            if "production_absente" in df.columns:
+                connus &= ~df["production_absente"].astype(bool)
             taux = ens.rendement(
-                float(df.loc[connus, "production_kwh"].sum()), irr, kwc)
+                float(df.loc[connus, "production_kwh"].sum()),
+                float(df.loc[connus, "irradiation_kwh_m2"].sum()), kwc)
             valeurs += [nombre(irr, 0),
                         "—" if taux is None else f"{taux * 100:.0f}"]
         valeurs += [nombre(df["autoconsommation_kwh"].sum(), 1),

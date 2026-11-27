@@ -304,3 +304,69 @@ def test_sans_ensoleillement_les_releves_restent_comme_avant(qapp):
                for c in range(table.columnCount())]
     assert not any("Ensoleillement" in e for e in entetes)
     vue.deleteLater()
+
+
+def test_sans_production_saisie_le_rendement_est_un_tiret(qapp):
+    """Essai du 27/11/2026 : des releves sans production affichaient 0 %,
+    comme une panne."""
+    from PySide6.QtWidgets import QTableWidget
+
+    from gui_theme import LIGHT
+    from views.transactions import TransactionsView
+    df = _df_avec_soleil()
+    df["production_absente"] = [False, True, False]
+    data = SimpleNamespace(df=df, start_oa=None, a_l_ensoleillement=True,
+                           puissance_kwc=3.0)
+    vue = TransactionsView(data, LIGHT)
+    vue.refresh("all")
+    table, totaux = vue.findChildren(QTableWidget)[:2]
+    lignes = {table.item(r, 0).text(): table.item(r, 3).text()
+              for r in range(table.rowCount())}
+    assert lignes["02/09/2026"] == "—"
+    assert lignes["01/09/2026"] == "80"
+    # Total : sur le seul jour qui a production et soleil.
+    assert totaux.item(0, 3).text() == "80"
+    vue.deleteLater()
+
+
+def test_jours_sans_production(tmp_path):
+    import data_loaders as dl
+    chemin = tmp_path / "Releves-pv.csv"
+    chemin.write_text(
+        "Date;Prod_Jour;Inj_Jour;Conso_réseau_Jour;Conso_HC;Conso_HP\n"
+        "01/11/2026;5,2;1;10;;\n02/11/2026;;1;10;;\n03/11/2026;0;0;10;;\n",
+        encoding="utf-8")
+    assert list(dl.jours_sans_production(str(chemin))) == [
+        pd.Timestamp("2026-11-02")]
+
+
+def test_la_saisie_montre_l_ensoleillement_sans_l_enregistrer(qapp, tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QTableWidget
+
+    from gui_theme import LIGHT
+    from views.saisie import SaisieView
+    chemin = tmp_path / "Releves-pv.csv"
+    chemin.write_text(
+        "Date;Prod_Jour;Inj_Jour;Conso_réseau_Jour;Conso_HC;Conso_HP\n"
+        "01/11/2026;5,2;1;10;;\n02/11/2026;;1;10;;\n", encoding="utf-8")
+    ens.ecrire_fichier(str(tmp_path / ens.NOM_FICHIER),
+                       {"2026-11-01": (2.5, 7.0)})
+    data = SimpleNamespace(releves_path=str(chemin), df=pd.DataFrame(),
+                           current_period="all", puissance_kwc=3.0)
+    vue = SaisieView(data, LIGHT)
+    vue.refresh("all")
+    table = vue.findChildren(QTableWidget)[0]
+    derniere = table.columnCount() - 1
+    assert table.horizontalHeaderItem(derniere).text() == \
+        "Ensoleillement\n(kWh/m²)"
+    lignes = {table.item(r, 0).text(): table.item(r, derniere)
+              for r in range(table.rowCount())}
+    case = lignes["01/11/2026"]
+    assert case.text() == "2,5"
+    assert not case.flags() & Qt.ItemIsEditable
+    assert lignes["02/11/2026"].text() == ""
+    # Enregistrer ne recopie pas l'ensoleillement dans les releves.
+    vue._enregistrer()
+    assert "2,5" not in chemin.read_text(encoding="utf-8")
+    vue.deleteLater()

@@ -554,6 +554,11 @@ def build_dataset(cfg: dict) -> AppData:
     soleil = ens.en_colonnes(str(releves_path), df.index)
     for col in soleil.columns:
         df[col] = soleil[col]
+    # Jours dont la production n'est pas saisie (comptee 0 kWh partout) :
+    # leur rendement ne veut rien dire, les vues l'ecrivent « — » (essai
+    # du 27/11/2026 : des releves sans production affichaient 0 %).
+    df["production_absente"] = pd.DatetimeIndex(df.index).normalize().isin(
+        dl.jours_sans_production(str(releves_path)))
 
     # Vente du surplus (avec prime), vente totale, ou pas de vente du tout.
     # La prime a l'autoconsommation ne va qu'a la vente du SURPLUS : en vente

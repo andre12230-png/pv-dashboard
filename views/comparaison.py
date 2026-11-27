@@ -269,8 +269,11 @@ class ComparaisonView(BaseView):
         heures = lignes["soleil_h"].iloc[0]
         if not pd.isna(heures):
             texte += " (" + f"{float(heures):.1f}".replace(".", ",") + "\xa0h)"
-        taux = ens.rendement(float(lignes["production_kwh"].iloc[0]), irr,
-                             self.data.puissance_kwc)
+        sans_prod = ("production_absente" in lignes.columns
+                     and bool(lignes["production_absente"].iloc[0]))
+        taux = None if sans_prod else ens.rendement(
+            float(lignes["production_kwh"].iloc[0]), irr,
+            self.data.puissance_kwc)
         if taux is not None:
             texte += f", rendement {taux * 100:.0f}\xa0%"
         return texte

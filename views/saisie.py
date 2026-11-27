@@ -129,6 +129,7 @@ class SaisieView(BaseView):
         self.reload_callback = None  # set by MainWindow
         self._cache_mtime: float | None = None
         self._dates_illisibles: list[str] = []
+        self._soleil: dict = {}
 
     def populate(self, period: str) -> None:
         path = self.data.releves_path
@@ -248,8 +249,17 @@ class SaisieView(BaseView):
 
         # Tableau
         self.table = QTableWidget()
-        self.table.setColumnCount(len(self.COLS))
-        self.table.setHorizontalHeaderLabels(self.HEADERS_AFFICHE)
+        # L'ensoleillement, en derniere colonne et en lecture seule, une
+        # fois recupere : c'est ici qu'on l'a d'abord cherche (essai du
+        # 27/11/2026). Il vient d'Ensoleillement.csv ; l'enregistrement ne
+        # lit que les colonnes de COLS, il n'est donc jamais ecrit dans les
+        # releves.
+        self._soleil = self._lire_soleil()
+        entetes = list(self.HEADERS_AFFICHE)
+        if self._soleil:
+            entetes.append(self.ENTETE_SOLEIL)
+        self.table.setColumnCount(len(entetes))
+        self.table.setHorizontalHeaderLabels(entetes)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QTableWidget.SelectItems)
@@ -271,7 +281,7 @@ class SaisieView(BaseView):
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeaderItem(0).setTextAlignment(
             Qt.AlignLeft | Qt.AlignVCenter)
-        for i in range(1, len(self.COLS)):
+        for i in range(1, len(entetes)):
             header.setSectionResizeMode(i, QHeaderView.Stretch)
             # Titre cale a droite, au-dessus de ses chiffres.
             self.table.horizontalHeaderItem(i).setTextAlignment(
@@ -359,7 +369,40 @@ class SaisieView(BaseView):
                     item.setToolTip("Valeur manquante pour ce jour : "
                                     "saisissez-la ou importez-la.")
                 self.table.setItem(r, c, item)
+            if self._soleil:
+                self.table.setItem(r, len(self.COLS),
+                                   self._case_soleil(row_data.get("Date", "")))
         self.table.setCurrentCell(0, 1)  # focus sur Prod_Jour de la nouvelle ligne
+
+    ENTETE_SOLEIL = "Ensoleillement\n(kWh/m²)"
+
+    def _lire_soleil(self) -> dict:
+        """Ensoleillement.csv, cle « AAAA-MM-JJ » ; vide s'il n'existe pas."""
+        try:
+            return ens.lire_fichier(ens.chemin_fichier(self.data.releves_path))
+        except (OSError, UnicodeDecodeError, ValueError):
+            return {}
+
+    def _case_soleil(self, date_texte: str) -> QTableWidgetItem:
+        """L'ensoleillement d'un jour, grise et non modifiable."""
+        try:
+            jour = datetime.strptime(str(date_texte).strip(), "%d/%m/%Y")
+            irr, heures = self._soleil.get(jour.strftime("%Y-%m-%d"),
+                                           (None, None))
+        except ValueError:
+            irr, heures = None, None
+        texte = "" if irr is None else f"{irr:.1f}".replace(".", ",")
+        item = QTableWidgetItem(texte)
+        item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+        item.setForeground(QColor(self.theme["text_muted"]))
+        conseil = ("Récupéré chez Open-Meteo (bouton « Récupérer "
+                   "l'ensoleillement ») : ne se saisit pas.")
+        if heures is not None:
+            conseil = (f"{heures:.1f}".replace(".", ",")
+                       + "\xa0h de soleil. " + conseil)
+        item.setToolTip(conseil + "\n" + ens.ATTRIBUTION)
+        return item
 
     def _case(self, texte: str, colonne: int,
               nouvelle: bool = False) -> QTableWidgetItem:
@@ -453,6 +496,8 @@ class SaisieView(BaseView):
         valeurs = [prochaine, "", "", "", "", ""]
         for c, val in enumerate(valeurs):
             self.table.setItem(0, c, self._case(val, c, nouvelle=True))
+        if self._soleil:
+            self.table.setItem(0, len(self.COLS), self._case_soleil(prochaine))
         self.table.setCurrentCell(0, 1)
 
     def _prochaine_date_apres_table(self) -> str:
