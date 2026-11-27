@@ -256,14 +256,16 @@ def test_rendement_impossible(prod, irr, kwc):
 # ---------- recherche de commune ----------
 
 def test_chercher_une_commune():
+    # Commune, departement et coordonnees inventes (depot public).
     def lire(url, params):
         assert url == ens.URL_GEOCODAGE and params["name"] == "Bourg-Exemple"
         return {"results": [
-            {"name": "Bourg-Exemple", "latitude": 45.11111, "longitude": 5.22222,
-             "admin2": "Ardèche", "admin1": "Auvergne-Rhône-Alpes",
-             "country": "France"}]}
+            {"name": "Bourg-Exemple", "latitude": 45.11111,
+             "longitude": 5.22222, "admin2": "Département-Test",
+             "admin1": "Région-Test", "country": "France"}]}
     assert ens.chercher_commune("Bourg-Exemple", lire=lire) == [{
-        "libelle": "Bourg-Exemple (Ardèche, France)", "commune": "Bourg-Exemple",
+        "libelle": "Bourg-Exemple (Département-Test, France)",
+        "commune": "Bourg-Exemple",
         "latitude": 45.1111, "longitude": 5.2222}]
 
 
@@ -282,7 +284,8 @@ def _v(texte, **changements):
 
 def test_le_lieu_s_ajoute_au_modele_livre():
     texte = (RACINE / "config.yaml").read_text(encoding="utf-8")
-    cfg, v = _v(texte, commune="Bourg-Exemple", latitude=45.1111, longitude=5.2222)
+    cfg, v = _v(texte, commune="Bourg-Exemple", latitude=45.1111,
+                longitude=5.2222)
     nouveau = rg.appliquer_reglages(texte, cfg, v)
     relu = yaml.safe_load(nouveau)
     assert relu == rg.reglages_attendus(cfg, v)

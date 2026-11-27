@@ -113,7 +113,7 @@ def _lire_json(url: str, params: dict) -> dict:
 def chercher_commune(nom: str, lire=_lire_json) -> list[dict]:
     """Les communes de ce nom : [{libelle, commune, latitude, longitude}].
 
-    Le libelle ajoute le departement et le pays (« Bourg-Exemple (Ardèche,
+    Le libelle ajoute le departement et le pays (« Saint-Martin (Savoie,
     France) ») : plusieurs communes portent souvent le meme nom."""
     nom = (nom or "").strip()
     if len(nom) < 2:
