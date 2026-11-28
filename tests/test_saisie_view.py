@@ -169,6 +169,28 @@ def dialogue(monkeypatch):
         return _FauxQMessageBox.question(
             parent, titre, message, None, defaut) == QMessageBox.Yes
     monkeypatch.setattr(saisie_module, "confirmer", faux_confirmer)
+
+    # Choix entre plusieurs actions (import qui changerait des valeurs deja
+    # enregistrees, 28-11-2026). `choix` : libelle du bouton a cliquer ;
+    # sans lui, « Oui » vaut le bouton « Remplacer… » (l'ancien
+    # comportement de l'import), « Non » vaut Annuler.
+    _FauxQMessageBox.choix = None
+    _FauxQMessageBox.actions = None     # reste None si choisir n'est pas appele
+
+    def faux_choisir(parent, titre, message, actions, *, defaut=None,
+                     avertissement=False):
+        _FauxQMessageBox.messages.append(message)
+        _FauxQMessageBox.defauts.append(
+            actions[defaut] if defaut is not None else "Annuler")
+        _FauxQMessageBox.actions = list(actions)
+        voulu = _FauxQMessageBox.choix
+        if voulu is not None:
+            return None if voulu == "Annuler" else actions.index(voulu)
+        if _FauxQMessageBox.reponse == QMessageBox.Yes:
+            return next(i for i, a in enumerate(actions)
+                        if a.startswith("Remplacer"))
+        return None
+    monkeypatch.setattr(saisie_module, "choisir", faux_choisir, raising=False)
     return _FauxQMessageBox
 
 

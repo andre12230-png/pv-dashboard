@@ -860,6 +860,57 @@ def merge_import(rows: list[dict[str, str]], colonne: str,
     return list(toutes.values()), nb_nouveaux, nb_remplaces, nb_inchanges
 
 
+# Au-dela de cet ecart, un import qui change une valeur deja enregistree le
+# montre et demande (28-11-2026). Les arrondis entre deux sources d'un meme
+# releve (index du compteur, releve quotidien du fournisseur) restent sous
+# 0,01 kWh : ils passent sans question.
+SEUIL_GROS_ECART_KWH = 0.05
+
+
+def gros_ecarts(rows: list[dict[str, str]], colonne: str,
+                valeurs: dict[str, str],
+                seuil: float = SEUIL_GROS_ECART_KWH
+                ) -> list[tuple[str, str, str]]:
+    """
+    Les jours deja enregistres dont la valeur de `colonne` changerait de
+    plus de `seuil` kWh avec cet import.
+
+    Ne comptent pas : un jour nouveau, une case vide remplie, un ecart
+    d'arrondi. Une valeur enregistree illisible compte (on ne sait pas ce
+    qu'on remplacerait).
+
+    Pourquoi : le releve quotidien d'un fournisseur s'est trompe autour du 7
+    de chaque mois (28-11-2026) ; le reimporter remettait l'erreur par-dessus
+    des valeurs verifiees sur les index du compteur, sans le dire.
+
+    Retourne [(date, ancienne valeur, nouvelle valeur)], dans l'ordre des
+    dates.
+    """
+    par_date = {r["Date"]: r for r in rows}
+    trouves = []
+    for jour, nouvelle in valeurs.items():
+        ancienne = (par_date.get(jour, {}).get(colonne) or "").strip()
+        if not ancienne:
+            continue
+        a, n = _parse_nombre(ancienne), _parse_nombre(nouvelle or "")
+        # Petite marge : 10,05 - 10 vaut 0,05000000000000071 en virgule
+        # flottante, il ne doit pas passer pour un gros ecart.
+        if a is not None and n is not None and abs(n - a) <= seuil + 1e-9:
+            continue
+        trouves.append((jour, ancienne, nouvelle))
+    return sorted(trouves, key=lambda t: _date_tri(t[0]))
+
+
+def _date_tri(jour: str) -> tuple[int, int, int]:
+    """'05/03/2026' -> (2026, 3, 5), pour trier ; une date illisible en
+    dernier."""
+    try:
+        d, m, y = (int(x) for x in jour.split("/"))
+    except ValueError:
+        return (9999, 99, 99)
+    return (y, m, d)
+
+
 def garder_si_case_vide(rows: list[dict[str, str]], colonne: str,
                         valeurs: dict[str, str]) -> tuple[dict[str, str], int]:
     """

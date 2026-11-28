@@ -63,6 +63,17 @@ def test_la_notice_previent_pour_le_dernier_jour_d_un_index():
     assert "Mixte" in NOTICE_HTML
 
 
+def test_la_notice_dit_qu_un_gros_ecart_est_montre_avant_d_etre_remplace():
+    """28-11-2026 : l'import liste les valeurs deja enregistrees qu'il
+    changerait de plus du seuil, et laisse choisir. La notice doit le dire,
+    avec les vrais noms des boutons, et le seuil lu dans le code (jamais
+    recopie en dur)."""
+    assert "{seuil_ecart}\xa0kWh" in NOTICE_HTML
+    assert "0,05" not in NOTICE_HTML
+    assert "Garder mes valeurs" in NOTICE_HTML
+    assert "Remplacer aussi ces jours" in NOTICE_HTML
+
+
 def test_la_notice_nomme_le_vrai_fichier_de_releves():
     """Lot « autres utilisateurs » (26/09/2026) : la rubrique des sauvegardes
     nommait « Relevés-pv.csv », avec un accent, alors que le fichier livré

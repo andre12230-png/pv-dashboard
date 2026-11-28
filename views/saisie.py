@@ -28,7 +28,7 @@ from accords import accorde, pluriel
 from app_data import AppData
 from erreurs import erreur_en_clair
 from gui_theme import theme_actif
-from gui_widgets import SectionTitle, confirmer
+from gui_widgets import SectionTitle, choisir, confirmer
 from views._base import BaseView
 from views._helpers import phrase_import, resume_import
 
@@ -593,6 +593,9 @@ class SaisieView(BaseView):
             libelle_dialogue="Importer un relevé de consommation ou d'injection",
             filtre="Relevés réseau (*.xlsx *.csv);;Tous les fichiers (*)",
             parser=dl.parse_enedis_fichier,
+            # Une valeur deja enregistree qui changerait beaucoup est
+            # montree avant d'etre remplacee (28-11-2026).
+            signaler_gros_ecarts=True,
         )
 
     def _importer_enphase(self) -> None:
@@ -680,7 +683,8 @@ class SaisieView(BaseView):
     def _importer_fichier(self, source: str, libelle_dialogue: str,
                           filtre: str, parser,
                           ignorer_jour_en_cours: bool = False,
-                          colonnes_a_completer: tuple[str, ...] = ()) -> None:
+                          colonnes_a_completer: tuple[str, ...] = (),
+                          signaler_gros_ecarts: bool = False) -> None:
         """Rouage commun aux imports Enedis et Enphase.
 
         Fusion par date, donc jamais de doublon : les jours nouveaux sont
@@ -691,7 +695,13 @@ class SaisieView(BaseView):
         colonnes, seules les cases vides sont remplies. Le rapport d'un
         onduleur s'en sert pour apporter l'injection et la consommation des
         journees d'avant mise en service, sans jamais toucher a un releve
-        du gestionnaire de reseau -- qui, lui, fait foi."""
+        du gestionnaire de reseau -- qui, lui, fait foi.
+
+        `signaler_gros_ecarts` : les jours deja enregistres dont une valeur
+        changerait de plus de 0,05 kWh sont listes, et l'utilisateur choisit
+        de les garder ou de les remplacer (28-11-2026 : le releve quotidien
+        d'un fournisseur, reimporte, remettait ses erreurs par-dessus des
+        valeurs verifiees sur les index du compteur)."""
         titre = f"Import {source}"
         path = self.data.releves_path
         if not path:
@@ -736,6 +746,11 @@ class SaisieView(BaseView):
         # Fusionne chaque grandeur (production, conso, injection) dans les
         # memes lignes.
         lignes = dl.read_releves_raw(path)
+        # Version « Garder mes valeurs » : le meme import, sans les jours
+        # deja enregistres qui changeraient beaucoup (signaler_gros_ecarts).
+        lignes_garde = lignes
+        gros: list[tuple[str, str, str, str]] = []  # jour, colonne, avant, apres
+        garde_nouveaux = garde_remplaces = 0
         recap = []
         alertes = []
         total_nouveaux = total_remplaces = 0
@@ -785,6 +800,18 @@ class SaisieView(BaseView):
             alerte = dl.controle_dates_isolees(lignes, valeurs)
             if alerte and alerte not in alertes:
                 alertes.append(alerte)
+            if signaler_gros_ecarts:
+                # Compare a ce qui est enregistre : chaque colonne n'est
+                # fusionnee qu'une fois, `lignes` en a encore la valeur
+                # d'origine.
+                ecarts = dl.gros_ecarts(lignes, colonne, valeurs)
+                gros += [(j, colonne, a, n) for j, a, n in ecarts]
+                a_garder = {j for j, _a, _n in ecarts}
+                lignes_garde, g_n, g_r, _g_i = dl.merge_import(
+                    lignes_garde, colonne,
+                    {j: v for j, v in valeurs.items() if j not in a_garder})
+                garde_nouveaux += g_n
+                garde_remplaces += g_r
             lignes, nb_n, nb_r, nb_i = dl.merge_import(lignes, colonne, valeurs)
             libelle = self.LIBELLES_IMPORT.get(colonne, colonne)
             nb_lus = len(valeurs)
@@ -824,16 +851,56 @@ class SaisieView(BaseView):
         # dans le detail et cru que son import ne faisait rien, alors qu'il
         # corrigeait plus de mille valeurs (18/09/2026).
         jours_lus = max((len(v) for v in imports.values()), default=0)
-        message = (phrase_import(total_nouveaux, total_remplaces, jours_lus)
+        if gros:
+            # Deux choix, deux resumes : « 3 valeurs vont être corrigées »
+            # seul ne decrivait que le remplacement.
+            garde = (phrase_import(garde_nouveaux, garde_remplaces, jours_lus)
+                     if garde_nouveaux or garde_remplaces
+                     else "rien ne change.")
+            resume_choix = (
+                f"Si vous gardez vos valeurs : {garde}\n"
+                "Si vous remplacez aussi ces jours : "
+                + phrase_import(total_nouveaux, total_remplaces, jours_lus))
+        else:
+            resume_choix = phrase_import(total_nouveaux, total_remplaces,
+                                         jours_lus)
+        message = (resume_choix
                    + "\n\nContenu du fichier :\n\n" + "\n".join(recap))
         if remarques:
             message += "\n\n" + "\n\n".join(remarques)
+        # Les valeurs deja enregistrees qui changeraient beaucoup : en tete,
+        # sous une eventuelle anomalie physique.
+        if gros:
+            message = self._texte_gros_ecarts(gros) + "\n\n" + message
         if alertes:
             message = "\n\n".join(alertes) + "\n\n" + ("-" * 40) + "\n\n" + message
         message += ("\n\nUne sauvegarde de l'ancienne version est conservée.")
-        if not confirmer(self, titre, message, "Appliquer l'import",
-                         annuler_par_defaut=bool(alertes),
-                         avertissement=bool(alertes)):
+        if gros:
+            # Des valeurs deja enregistrees changeraient beaucoup : on les
+            # montre, et l'utilisateur tranche. D'office : « Garder » pour un
+            # releve en texte (celui d'un fournisseur), « Remplacer » pour un
+            # classeur Enedis, qui donne les valeurs du compteur. Une anomalie
+            # physique (alertes) laisse « Annuler » d'office, comme avant.
+            classeur = fichier.lower().endswith((".xlsx", ".xlsm"))
+            choix = choisir(
+                self, titre, message,
+                ["Garder mes valeurs", "Remplacer aussi ces jours"],
+                defaut=None if alertes else (1 if classeur else 0),
+                avertissement=True)
+            if choix is None:
+                self._set_status("Import annulé.", ok=False)
+                return
+            if choix == 0:
+                lignes = lignes_garde
+                total_nouveaux, total_remplaces = garde_nouveaux, garde_remplaces
+                if not (total_nouveaux or total_remplaces):
+                    self._set_status("Import terminé : vos valeurs sont "
+                                     "gardées, rien d'autre à changer.",
+                                     ok=True)
+                    return
+        elif not confirmer(self, titre, message, "Appliquer l'import",
+                           annuler_par_defaut=bool(alertes),
+                           avertissement=bool(alertes)):
             self._set_status("Import annulé.", ok=False)
             return
 
@@ -850,6 +917,39 @@ class SaisieView(BaseView):
             f"Import terminé : {pluriel(total_nouveaux, 'ajout')}, "
             f"{pluriel(total_remplaces, 'remplacement')}.", ok=True)
         self._signaler_copie_manquee(manques)
+
+    # Nombre de jours changes montres en detail ; le reste est compte.
+    GROS_ECARTS_MONTRES = 10
+
+    def _texte_gros_ecarts(self, gros: list[tuple[str, str, str, str]]) -> str:
+        """Le paragraphe qui liste les valeurs deja enregistrees qu'un import
+        changerait de plus de 0,05 kWh : date, grandeur, valeur enregistree
+        et valeur du fichier."""
+        n = len(gros)
+        seuil = f"{dl.SEUIL_GROS_ECART_KWH:.2f}".replace(".", ",")
+        verbe = "changerait" if n == 1 else "changeraient"
+        lignes = [f"{pluriel(n, 'valeur')} {accorde(n, 'déjà enregistrée')} "
+                  f"{verbe} de plus de {seuil}\xa0kWh :"]
+        # Par date, puis dans l'ordre des colonnes du recapitulatif.
+        ordre = list(self.LIBELLES_IMPORT)
+        tries = sorted(gros, key=lambda g: (
+            dl._date_tri(g[0]),
+            ordre.index(g[1]) if g[1] in ordre else len(ordre)))
+        for jour, colonne, avant, apres in tries[:self.GROS_ECARTS_MONTRES]:
+            libelle = self.LIBELLES_IMPORT.get(colonne, colonne)
+            # En toutes lettres, sans flèche (regle du vocabulaire).
+            lignes.append(f"  - {jour}, {libelle} : {avant}\xa0kWh "
+                          f"enregistré, {apres}\xa0kWh dans le fichier")
+        reste = n - self.GROS_ECARTS_MONTRES
+        if reste > 0:
+            lignes.append(f"  … et {pluriel(reste, 'autre')}")
+        lignes.append(
+            "\nLe relevé quotidien d'un fournisseur se trompe parfois d'un "
+            "jour sur l'autre ; l'export d'index Enedis donne les valeurs "
+            "du compteur.\n« Garder mes valeurs » applique seulement le "
+            "reste du fichier : jours nouveaux, cases vides, petits écarts "
+            "d'arrondi.")
+        return "\n".join(lignes)
 
     def a_des_saisies_en_cours(self) -> bool:
         return self._saisies_non_enregistrees()

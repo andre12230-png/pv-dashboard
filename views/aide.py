@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 import calculations as calc
+import data_loaders as dl
 from gui_widgets import Card
 from views._base import BaseView
 from views._helpers import fmt_date_fr, fmt_kwc, mot_annee, poser_texte_court
@@ -373,6 +374,15 @@ remplacée — votre production n'est jamais touchée). Un récapitulatif
 s'affiche avant d'appliquer, et l'état précédent est sauvegardé. Pour chaque
 colonne, il donne le total lu en kWh, la moyenne par jour, la plus petite et
 la plus grande valeur : comparez-les à votre facture avant d'appliquer.</p>
+<p><b>Une valeur déjà enregistrée qui changerait de plus de {seuil_ecart}\xa0kWh</b> n'est
+plus remplacée sans vous le montrer : le récapitulatif liste ces jours (date,
+valeur enregistrée et valeur du fichier) et vous choisissez <b>Garder mes valeurs</b> (seul
+le reste du fichier s'applique : jours nouveaux, cases vides, petits écarts
+d'arrondi) ou <b>Remplacer aussi ces jours</b>. Le relevé quotidien d'un
+fournisseur se trompe parfois d'un jour sur l'autre ; l'export d'index Enedis,
+lui, donne les valeurs du compteur. C'est pourquoi « Garder » est proposé
+d'office pour un fichier CSV, et « Remplacer » pour un classeur Enedis. En
+cas de doute, importez l'export d'index Enedis en dernier.</p>
 <p>Si le fichier ne dit pas clairement s'il contient de l'injection ou de la
 consommation, l'application <b>refuse de deviner</b> plutôt que de risquer de
 ranger vos chiffres dans la mauvaise colonne. De même, un fichier à plusieurs
@@ -768,6 +778,9 @@ class AideView(BaseView):
             phrase_hphc = "C'est ainsi que tous vos achats sont comptés."
         a_vehicule = "recharge_ve_kwh" in getattr(self.data.df, "columns", ())
         return {
+            # Seuil au-dela duquel l'import montre une valeur qu'il changerait
+            # (lu dans data_loaders : une seule source pour ce chiffre).
+            "seuil_ecart": f"{dl.SEUIL_GROS_ECART_KWH:.2f}".replace(".", ","),
             # Echappe : un « & » dans un nom de dossier casserait le HTML.
             "dossier": html.escape(self.data.dossier_donnees
                                    or "le dossier de l'application"),

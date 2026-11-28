@@ -84,6 +84,32 @@ def confirmer(parent, titre: str, message: str, action: str, *,
     return boite.clickedButton() is bouton_action
 
 
+def choisir(parent, titre: str, message: str, actions: list[str], *,
+            defaut: int | None = None,
+            avertissement: bool = False) -> int | None:
+    """Comme confirmer, avec plusieurs actions nommees, plus « Annuler ».
+
+    Rend le numero (a partir de 0) de l'action choisie, ou None pour
+    « Annuler », la touche Echap ou la croix. `defaut` : numero de l'action
+    proposee d'office ; None = « Annuler »."""
+    boite = QMessageBox(parent)
+    boite.setIcon(QMessageBox.Warning if avertissement
+                  else QMessageBox.Question)
+    boite.setWindowTitle(titre)
+    boite.setText(message)
+    boutons = [boite.addButton(a, QMessageBox.AcceptRole) for a in actions]
+    bouton_annuler = boite.addButton("Annuler", QMessageBox.RejectRole)
+    boite.setDefaultButton(bouton_annuler if defaut is None
+                           else boutons[defaut])
+    boite.setEscapeButton(bouton_annuler)
+    boite.exec()
+    clique = boite.clickedButton()
+    for i, bouton in enumerate(boutons):
+        if clique is bouton:
+            return i
+    return None
+
+
 def _apply_props(widget: QWidget, **props) -> None:
     for k, v in props.items():
         widget.setProperty(k, v)
