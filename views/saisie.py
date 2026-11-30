@@ -664,12 +664,55 @@ class SaisieView(BaseView):
         if not (ajoutes or modifies):
             self._set_status("Ensoleillement déjà à jour.", ok=True)
             return
+        # La relecture qui suit redessine ce tableau depuis le fichier : les
+        # valeurs tapees et pas encore enregistrees disparaissaient sans un
+        # mot (signale le 30-11-2026). On les met de cote, puis on les remet.
+        copie = (self._copier_tableau()
+                 if self._saisies_non_enregistrees() else None)
         if callable(self.reload_callback):
             self.reload_callback()
+        if copie is not None:
+            self._remettre_tableau(copie)
         self._set_status(
             f"Ensoleillement : {pluriel(ajoutes, 'jour ajouté', 'jours ajoutés')}"
             + (f", {modifies} {accorde(modifies, 'mis à jour')}"
                if modifies else "") + ".", ok=True)
+
+    def _copier_tableau(self) -> list[list[QTableWidgetItem]]:
+        """Copie des cases saisissables (Date + valeurs), ligne par ligne,
+        avec leur mise en forme (ligne neuve, case « à saisir »...)."""
+        assert self.table is not None
+        copie = []
+        for r in range(self.table.rowCount()):
+            ligne = []
+            for c in range(len(self.COLS)):
+                item = self.table.item(r, c)
+                ligne.append(item.clone() if item is not None
+                             else QTableWidgetItem(""))
+            copie.append(ligne)
+        return copie
+
+    def _remettre_tableau(self, copie: list[list[QTableWidgetItem]]) -> None:
+        """Remet dans le tableau redessine les cases copiees avant la
+        relecture. La colonne du temps, elle, est refaite avec
+        l'ensoleillement qui vient d'arriver."""
+        if self.table is None:
+            return
+        # Remettre des cases n'est pas une saisie : pas de controle de date.
+        self.table.blockSignals(True)
+        try:
+            self.table.setRowCount(len(copie))
+            for r, ligne in enumerate(copie):
+                for c, item in enumerate(ligne):
+                    self.table.setItem(r, c, item)
+                if self._soleil:
+                    self.table.setItem(r, len(self.COLS),
+                                       self._case_soleil(ligne[0].text()))
+        finally:
+            self.table.blockSignals(False)
+        # blockSignals a aussi empeche le tableau de se redessiner.
+        self.table.viewport().update()
+        self.table.setCurrentCell(0, 1)
 
     # Libelle affiche dans le recapitulatif pour chaque colonne importee.
     LIBELLES_IMPORT = {

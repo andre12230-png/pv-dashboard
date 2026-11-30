@@ -320,3 +320,50 @@ def test_sauvegarde_sans_saisie_ne_demande_rien(
     win._sauvegarder_externe()
     assert dialogue.questions == []
     assert len(sauvegarde) == 1
+
+
+# --- Le bouton « Récupérer l'ensoleillement » (30-11-2026) --------------------
+# Defaut d'origine : apres la recuperation, l'application relisait tout et
+# redessinait la Saisie depuis le fichier ; les lignes tapees et pas encore
+# enregistrees disparaissaient sans un mot.
+
+def _ensoleillement_simule(win, monkeypatch):
+    """Recuperation sans Internet : un jour « ajoute », position connue."""
+    import ensoleillement as ens
+    from app_data import AppData
+    monkeypatch.setattr(ens, "mettre_a_jour", lambda *a, **k: (1, 0))
+    monkeypatch.setattr(AppData, "position", property(lambda self: (45.0, 4.0)))
+
+
+def test_recuperer_l_ensoleillement_garde_la_saisie_en_cours(win, monkeypatch):
+    _ensoleillement_simule(win, monkeypatch)
+    vue = win.views["saisie"]
+    _taper(win, "17")
+    vue.table.item(0, vue.COLS.index("Inj_Jour")).setText("9")
+    vue._recuperer_ensoleillement()
+    vue = win.views["saisie"]
+    assert _case(win) == "17"
+    assert vue.table.item(0, vue.COLS.index("Inj_Jour")).text() == "9"
+    assert vue.a_des_saisies_en_cours()
+
+
+def test_recuperer_l_ensoleillement_garde_les_lignes_ajoutees(win, monkeypatch):
+    _ensoleillement_simule(win, monkeypatch)
+    vue = win.views["saisie"]
+    _taper(win, "17")
+    vue._ajouter_ligne_vide()
+    vue.table.item(0, vue.COLS.index("Prod_Jour")).setText("21")
+    lignes_avant = vue.table.rowCount()
+    vue._recuperer_ensoleillement()
+    vue = win.views["saisie"]
+    assert vue.table.rowCount() == lignes_avant
+    assert vue.table.item(0, vue.COLS.index("Prod_Jour")).text() == "21"
+    assert vue.table.item(1, vue.COLS.index("Prod_Jour")).text() == "17"
+
+
+def test_recuperer_l_ensoleillement_sans_saisie_suit_le_fichier(
+        win, monkeypatch):
+    _ensoleillement_simule(win, monkeypatch)
+    vue = win.views["saisie"]
+    vue._recuperer_ensoleillement()
+    assert not win.views["saisie"].a_des_saisies_en_cours()
