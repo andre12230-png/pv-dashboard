@@ -2,7 +2,7 @@
 
 Aucune donnee reelle : un dossier temporaire, l'installation d'exemple du
 config.yaml du depot (3 kWc, 9 000 EUR, OA depuis le 01/01/2024) et des
-releves journaliers tires au hasard (graine fixe : memes chiffres a chaque
+releves journaliers et leur ensoleillement tires au hasard (graine fixe : memes chiffres a chaque
 fois), du 01/01/2024 a hier. Les captures (1360 x 858, barre d'etat retiree :
 elle affiche le chemin du dossier) sont ecrites dans le dossier donne en
 argument ; on les regarde, puis on les copie dans docs/media.
@@ -31,13 +31,22 @@ DEMO = Path(tempfile.mkdtemp(prefix="captures_pv_"))
 shutil.copy2(PROJET / "config.yaml", DEMO / "config.yaml")
 
 # --- releves inventes (graine fixe, du 01/01/2024 a hier) ---
-from demo_releves import ecrire_releves_demo  # noqa: E402
+from demo_releves import ecrire_releves_demo, ecrire_soleil_demo  # noqa: E402
 
 hier = date.today() - timedelta(days=1)
 print("jeu :", ecrire_releves_demo(DEMO / "Releves-pv.csv", fin=hier), "jours, dans", DEMO)
+# Ensoleillement invente, lui aussi : la carte « Soleil du mois » du tableau
+# de bord n'apparait qu'avec lui (nouveaute de la 1.54).
+print("soleil :", ecrire_soleil_demo(DEMO / "Ensoleillement.csv", fin=hier), "jours")
 
 # --- l'application, tournee vers le dossier de demonstration ---
 import app_desktop  # noqa: E402
+import reglages  # noqa: E402
+
+# Le bandeau orange « réglages d'exemple » paraitrait sur chaque capture :
+# le jeu tourne sur l'installation du modele livre. La page de presentation
+# montre l'application telle qu'on la voit une fois ses reglages remplis.
+reglages.restes_du_modele = lambda cfg: []
 
 app_desktop.BASE_DIR = DEMO
 app_desktop.CONFIG_PATH = DEMO / "config.yaml"

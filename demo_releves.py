@@ -1,4 +1,5 @@
-"""Releves journaliers INVENTES, pour les captures du site et le smoke test.
+"""Releves journaliers INVENTES (et leur ensoleillement), pour les captures
+du site et le smoke test.
 
 Aucune donnee reelle : une installation de 3 kWc (celle du config.yaml livre)
 et une maison d'environ 4 000 kWh par an, tirees au hasard avec une graine
@@ -28,9 +29,21 @@ def lignes_demo(debut: date = date(2024, 1, 1), fin: date | None = None,
                 graine: int = 2026) -> list[str]:
     """Les lignes du CSV (en-tete compris), du `debut` a `fin` (hier par
     defaut)."""
+    lignes = [ENTETE]
+    for jour, _meteo, prod, autoconso, soutirage, hc in _jours_demo(
+            debut, fin, graine):
+        lignes.append(";".join([
+            jour.strftime("%d/%m/%Y"), _nombre(prod), _nombre(prod - autoconso),
+            _nombre(soutirage), _nombre(hc), _nombre(soutirage - hc)]))
+    return lignes
+
+
+def _jours_demo(debut: date, fin: date | None, graine: int):
+    """Chaque jour du jeu : (jour, meteo, production, autoconsommation,
+    soutirage, heures creuses). Un seul tirage pour les releves et
+    l'ensoleillement : les deux restent d'accord."""
     hasard = random.Random(graine)
     fin = fin or date.today() - timedelta(days=1)
-    lignes = [ENTETE]
     jour = debut
     while jour <= fin:
         # Meteo du jour : de tres couvert a grand soleil.
@@ -42,11 +55,8 @@ def lignes_demo(debut: date = date(2024, 1, 1), fin: date | None = None,
         autoconso = min(prod * hasard.uniform(0.32, 0.48), conso * 0.6)
         soutirage = conso - autoconso
         hc = soutirage * hasard.uniform(0.40, 0.55)
-        lignes.append(";".join([
-            jour.strftime("%d/%m/%Y"), _nombre(prod), _nombre(prod - autoconso),
-            _nombre(soutirage), _nombre(hc), _nombre(soutirage - hc)]))
+        yield jour, meteo, prod, autoconso, soutirage, hc
         jour += timedelta(days=1)
-    return lignes
 
 
 def ecrire_releves_demo(chemin: Path, **kwargs) -> int:
@@ -54,3 +64,37 @@ def ecrire_releves_demo(chemin: Path, **kwargs) -> int:
     lignes = lignes_demo(**kwargs)
     Path(chemin).write_text("\n".join(lignes) + "\n", encoding="utf-8")
     return len(lignes) - 1
+
+
+# --- Ensoleillement invente (Ensoleillement.csv) ---------------------------
+# Pour que les captures montrent la carte « Soleil du mois ». Il suit la meteo
+# tiree pour la production : un jour de forte production est un jour de
+# soleil. Rendement d'environ 0,8 (PROD_PAR_KWC / 0,8 = irradiation moyenne).
+
+# Duree du jour (heures), mois par mois, a la latitude de la France.
+DUREE_DU_JOUR = [8.8, 10.2, 11.9, 13.6, 15.1, 15.9, 15.5, 14.2, 12.5, 10.8,
+                 9.3, 8.4]
+
+
+def soleil_demo(debut: date = date(2024, 1, 1), fin: date | None = None,
+                graine: int = 2026) -> dict[str, tuple[float, float]]:
+    """{« AAAA-MM-JJ » : (irradiation kWh/m2, heures de soleil)}, invente."""
+    # Un second tirage, a part : le premier (celui des releves) ne bouge pas.
+    ecart = random.Random(graine + 1)
+    valeurs = {}
+    for jour, meteo, *_ in _jours_demo(debut, fin, graine):
+        mois = jour.month - 1
+        irradiation = PROD_PAR_KWC[mois] / 0.8 * meteo * ecart.uniform(0.92, 1.08)
+        part = min(1.0, max(0.0, (meteo - 0.25) / 1.1))
+        heures = DUREE_DU_JOUR[mois] * 0.85 * part
+        valeurs[jour.isoformat()] = (round(irradiation, 2), round(heures, 1))
+    return valeurs
+
+
+def ecrire_soleil_demo(chemin: Path, **kwargs) -> int:
+    """Ecrit l'ensoleillement invente dans `chemin` (au format de
+    l'application) ; rend le nombre de jours."""
+    import ensoleillement as ens  # ici : le smoke test n'en a pas besoin
+    valeurs = soleil_demo(**kwargs)
+    ens.ecrire_fichier(str(chemin), valeurs)
+    return len(valeurs)
