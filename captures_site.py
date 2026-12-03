@@ -3,7 +3,7 @@
 Aucune donnee reelle : un dossier temporaire, l'installation d'exemple du
 config.yaml du depot (3 kWc, 9 000 EUR, OA depuis le 01/01/2024) et des
 releves journaliers et leur ensoleillement tires au hasard (graine fixe : memes chiffres a chaque
-fois), du 01/01/2024 a hier. Les captures (1360 x 858, barre d'etat retiree :
+fois), du 01/01/2024 a hier. Les captures (1360 x 1100, barre d'etat retiree :
 elle affiche le chemin du dossier) sont ecrites dans le dossier donne en
 argument ; on les regarde, puis on les copie dans docs/media.
 
@@ -61,7 +61,7 @@ donnees = app_desktop.build_dataset(app_desktop.load_config())
 reglages = QSettings(str(DEMO / "preferences.ini"), QSettings.Format.IniFormat)
 w = app_desktop.MainWindow(donnees, settings=reglages)
 w.statusBar().hide()
-w.resize(1360, 858)
+w.resize(1360, 1100)   # 1100 et non 858 : le bilan, les graphiques et les tableaux restaient coupés
 w.show()
 
 

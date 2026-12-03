@@ -166,7 +166,8 @@ def test_les_liens_de_mise_a_jour_visent_la_derniere_version():
 @pytest.mark.parametrize("module", ["mise_a_jour.py", "sauvegarde_externe.py"])
 def test_aucun_acces_reseau(module):
     """Ces deux modules ne se connectent jamais a Internet (seul
-    ensoleillement.py le fait, a la demande) : ils confient une adresse au navigateur, ou copient des fichiers, sans plus."""
+    ensoleillement.py le fait, a la demande) : ils confient une adresse au
+    navigateur, ou copient des fichiers, sans plus."""
     source = (Path(__file__).resolve().parent.parent / module).read_text(
         encoding="utf-8")
     for interdit in ("import urllib", "import http", "import socket",
