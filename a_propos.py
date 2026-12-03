@@ -63,7 +63,8 @@ class AProposDialog(QDialog):
             "Gestion Photovoltaïque suit votre production, votre "
             "autoconsommation et votre revente, sur votre ordinateur.<br>"
             "Il est écrit en Python et bâti avec PySide6 (Qt).<br>"
-            "Il ne se connecte à aucun serveur : vos données restent chez "
+            "Il ne se connecte à Internet que si vous le lui demandez, "
+            "pour récupérer l'ensoleillement : vos données restent chez "
             "vous.")
         self.description.setTextFormat(Qt.RichText)
         self.description.setWordWrap(True)

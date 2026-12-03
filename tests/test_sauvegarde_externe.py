@@ -1,8 +1,8 @@
 """Sauvegarde sur un support externe, et bouton « Mise à jour ».
 
 Deux ajouts du 15/09/2026, pour qu'un utilisateur ne perde pas tout avec son
-disque, et sache qu'une nouvelle version existe sans que l'application se
-connecte a Internet.
+disque, et sache qu'une nouvelle version existe sans que ces modules se
+connectent a Internet.
 """
 from __future__ import annotations
 
@@ -165,8 +165,8 @@ def test_les_liens_de_mise_a_jour_visent_la_derniere_version():
 
 @pytest.mark.parametrize("module", ["mise_a_jour.py", "sauvegarde_externe.py"])
 def test_aucun_acces_reseau(module):
-    """L'application ne se connecte jamais a Internet : ces deux modules
-    confient une adresse au navigateur, ou copient des fichiers, sans plus."""
+    """Ces deux modules ne se connectent jamais a Internet (seul
+    ensoleillement.py le fait, a la demande) : ils confient une adresse au navigateur, ou copient des fichiers, sans plus."""
     source = (Path(__file__).resolve().parent.parent / module).read_text(
         encoding="utf-8")
     for interdit in ("import urllib", "import http", "import socket",

@@ -1,8 +1,10 @@
 """« Mise à jour » : savoir s'il existe une version plus récente, sans
 aucun acces reseau.
 
-Repris de Pecule. L'application ne se connecte jamais a Internet : elle ne
-peut donc pas decouvrir seule qu'une nouvelle version est sortie. Ce bouton
+Repris de Pecule. Ce module ne se connecte jamais a Internet (la seule
+connexion de l'application est la recuperation de l'ensoleillement, a la
+demande, dans ensoleillement.py) : l'application ne peut donc pas decouvrir
+seule qu'une nouvelle version est sortie. Ce bouton
 affiche la version installee et ouvre, a la demande, la page de la derniere
 version ou l'installeur dans le navigateur : c'est l'utilisateur qui compare
 les numeros, et rien ne part de l'application.

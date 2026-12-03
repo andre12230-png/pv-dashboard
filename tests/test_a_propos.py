@@ -33,8 +33,12 @@ def test_le_dialogue_donne_version_licence_et_depot():
     assert "9.9.9" in texte
     assert "MIT" in texte
     assert "aucune garantie" in texte
-    # L'application ne se connecte a rien : la fenetre le rappelle.
-    assert "ne se connecte" in texte
+    # L'application ne va sur Internet qu'a la demande, pour l'ensoleillement
+    # (Open-Meteo) : la fenetre le dit, comme la Notice, sans promettre
+    # « aucun serveur » (texte faux corrige le 03/12/2026).
+    assert "ne se connecte à Internet que" in texte
+    assert "ensoleillement" in texte
+    assert "aucun serveur" not in texte
 
 
 def test_le_copyright_reprend_le_fichier_licence():
