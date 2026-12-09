@@ -9,10 +9,12 @@ import pandas as pd
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
     QStyle,
@@ -997,6 +999,23 @@ class SaisieView(BaseView):
     def a_des_saisies_en_cours(self) -> bool:
         return self._saisies_non_enregistrees()
 
+    def _valider_case_en_cours(self) -> None:
+        """Pose dans le tableau ce qui est tape dans une case encore ouverte.
+
+        Tant que le curseur est dans la case, le texte vit dans la petite
+        zone de frappe, pas encore dans le tableau. Un clic sur la croix de
+        la fenetre ne deplace pas le curseur : la fermeture ne voyait donc
+        pas la valeur et la perdait sans un mot (essais a la main du
+        09/12/2026, defaut D-1). La case reste ouverte : on recopie
+        seulement son texte, comme le ferait la touche Tab."""
+        if self.table.state() != QAbstractItemView.State.EditingState:
+            return
+        delegue = self.table.itemDelegateForIndex(self.table.currentIndex())
+        for zone in self.table.viewport().findChildren(QLineEdit):
+            if zone.isVisible():
+                # Le tableau recoit ce signal et range le texte dans la case.
+                delegue.commitData.emit(zone)
+
     def _saisies_non_enregistrees(self) -> bool:
         """Le tableau differe-t-il de ce qui a ete lu dans le fichier ?
 
@@ -1005,6 +1024,7 @@ class SaisieView(BaseView):
         laissee vide ne compte pas."""
         if self.table is None:
             return False
+        self._valider_case_en_cours()
         lues = {r["Date"]: r for r in self.toutes_lignes}
         for r in range(self.table.rowCount()):
             row = {}

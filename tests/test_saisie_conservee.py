@@ -15,7 +15,7 @@ pytest.importorskip("PySide6")
 
 from conftest import detruire  # noqa: E402
 from PySide6.QtCore import QSettings  # noqa: E402
-from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox  # noqa: E402
 
 import app_desktop  # noqa: E402
 import data_loaders as dl  # noqa: E402
@@ -130,6 +130,46 @@ def test_fermer_avec_saisie_en_cours_annuler_garde_la_fenetre(win, dialogue):
     assert len(dialogue.questions) == 1
     assert "pas encore enregistr" in dialogue.questions[0]
     assert _case(win) == "17"
+
+
+def _taper_sans_valider(win, qapp, texte: str) -> None:
+    """Ouvre la case Production de la ligne du jour et y tape, sans valider :
+    le curseur reste dans la case, comme avant un clic sur la croix."""
+    vue = win.views["saisie"]
+    win.show()
+    qapp.processEvents()
+    item = vue.table.item(0, vue.COLS.index("Prod_Jour"))
+    vue.table.setCurrentItem(item)
+    vue.table.editItem(item)
+    qapp.processEvents()
+    editeurs = [e for e in vue.table.viewport().findChildren(QLineEdit)
+                if e.isVisible()]
+    assert len(editeurs) == 1, "la case aurait du s'ouvrir"
+    editeurs[0].setText(texte)
+    # Rien n'est encore pose dans le tableau : c'est tout le piege.
+    assert item.text() == ""
+
+
+def test_fermer_pendant_la_frappe_demande(win, qapp, dialogue):
+    # Essais a la main du 09/12/2026 (defaut D-1) : la croix cliquee pendant
+    # que le curseur etait encore dans la case fermait sans rien demander,
+    # et la valeur tapee etait perdue.
+    _taper_sans_valider(win, qapp, "17")
+    dialogue.reponse = QMessageBox.Cancel
+    assert not win.close()
+    assert len(dialogue.questions) == 1
+    assert "pas encore enregistr" in dialogue.questions[0]
+    assert _case(win) == "17"
+
+
+def test_fermer_pendant_la_frappe_en_enregistrant_ecrit_la_valeur(
+        win, qapp, dialogue):
+    vue = win.views["saisie"]
+    jour = vue.table.item(0, 0).text()
+    _taper_sans_valider(win, qapp, "17")
+    dialogue.reponse = QMessageBox.Save
+    assert win.close()
+    assert _releves(win)[jour]["Prod_Jour"] == "17"
 
 
 def test_fermer_sans_enregistrer_laisse_le_fichier_intact(win, dialogue):

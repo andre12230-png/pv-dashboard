@@ -112,3 +112,34 @@ def test_les_hypotheses_ne_disent_reels_que_s_ils_le_sont(qapp):
     texte = _hypotheses(avec, debut_grille="2025-01-01")
     assert "relevés HP/HC réels" in texte
     assert "Avant le" not in texte
+
+
+def _releves_2026(hc: float, hp: float) -> pd.DataFrame:
+    jours = pd.date_range("2026-01-01", "2026-03-31", freq="D")
+    return pd.DataFrame({"soutirage_kwh": 10.0, "soutirage_hc_kwh": hc,
+                         "soutirage_hp_kwh": hp, "cout_reseau_eur": 2.5,
+                         "abonnement_eur": 0.6}, index=jours)
+
+
+REF_EDF = [{"debut": "2025-01-01", "fin": None, "abonnement": 20.0,
+            "prix_base": 0.2, "prix_hp": 0.22, "prix_hc": 0.16}]
+
+
+def test_les_hypotheses_lisent_le_detail_hphc_du_vrai_calcul(qapp):
+    """Essais a la main du 09/12/2026 (defaut D-2) : la page disait toujours
+    « vos relevés n'ont pas ce détail », car le tableau de comparaison
+    qu'elle recoit ne portait pas les colonnes HC et HP. Le test passe par
+    le vrai calcul, pas par un tableau fabrique a la main."""
+    import calculations as calc
+    comp = calc.comparaison_octopus_edf(_releves_2026(4.0, 6.0), REF_EDF)
+    texte = _hypotheses(comp, debut_grille="2025-01-01")
+    assert "relevés HP/HC réels" in texte
+    assert "n'ont pas ce détail" not in texte
+
+
+def test_sans_detail_hphc_le_vrai_calcul_dit_estimee(qapp):
+    import calculations as calc
+    comp = calc.comparaison_octopus_edf(_releves_2026(0.0, 0.0), REF_EDF)
+    texte = _hypotheses(comp, debut_grille="2025-01-01")
+    assert "n'ont pas ce détail" in texte
+    assert "relevés HP/HC réels" not in texte

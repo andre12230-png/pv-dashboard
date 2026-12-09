@@ -1233,10 +1233,14 @@ def comparaison_octopus_edf(df_daily: pd.DataFrame,
     - cout_edf_hphc_eur  : EDF option HP/HC = conso HP/HC aux prix EDF + abonn.
     - gain_vs_base_eur   : cout_edf_base - cout_octopus  (positif = economie).
     - gain_vs_hphc_eur   : cout_edf_hphc - cout_octopus  (positif = economie).
+    - soutirage_hc_kwh, soutirage_hp_kwh : le detail releve (0 sans detail).
+      La page en a besoin pour dire si le calcul repose sur ce detail ou sur
+      une repartition estimee (essais a la main du 09/12/2026, defaut D-2 :
+      sans ces colonnes, elle disait toujours « estimée »).
     """
     cols = ["cout_octopus_eur", "cout_edf_base_eur", "cout_edf_hphc_eur",
             "gain_vs_base_eur", "gain_vs_hphc_eur", "soutirage_kwh",
-            "abonnement_eur"]
+            "abonnement_eur", "soutirage_hc_kwh", "soutirage_hp_kwh"]
     # Fichier de releves encore vide (premier lancement) : l'index n'est pas
     # un index de dates, et le comparer a une date levait une erreur qui
     # empechait la vue de s'afficher.
@@ -1287,6 +1291,8 @@ def comparaison_octopus_edf(df_daily: pd.DataFrame,
 
     out["gain_vs_base_eur"] = out["cout_edf_base_eur"] - out["cout_octopus_eur"]
     out["gain_vs_hphc_eur"] = out["cout_edf_hphc_eur"] - out["cout_octopus_eur"]
+    out["soutirage_hc_kwh"] = hc
+    out["soutirage_hp_kwh"] = hp
     return out[cols]
 
 
