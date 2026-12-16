@@ -13,6 +13,8 @@ Page de présentation : **[andre12230-png.github.io/pv-dashboard](https://andre1
 [![Vidéo de présentation de Gestion Photovoltaïque (1 min 10) — cliquez pour la lancer](docs/media/video-apercu.jpg)](https://andre12230-png.github.io/pv-dashboard/#video)
 *▶ Vidéo de présentation (1 min 10), sur la page de présentation. Réalisée avec des données d'exemple.*
 
+*📸 Les nouveautés en vidéo courte sur Instagram : [@applis.gratuites](https://www.instagram.com/applis.gratuites/).*
+
 ## Installer l'application
 
 Pas besoin d'être informaticien, ni d'installer Python :
